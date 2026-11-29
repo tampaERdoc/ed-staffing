@@ -89,7 +89,7 @@ ul.cl{margin:6px 0;padding-left:18px}ul.cl li{margin:3px 0}
   <div id="pwmsg" class="neg" style="margin-top:8px"></div>
 </div></div>
 <header><h1>TGH ED Staffing Rates and Hours</h1><div class="sub" id="hsub"></div></header>
-<nav><a href="#s-dir">Directions</a><a href="#s-top">Sites and patients</a><a href="#s-sum">Hours gap</a><a href="#s-sites">Sites</a><a href="#s-shift">Shift types and rates</a><a href="#s-rev">Cost, revenue and margin</a><a href="#s-ask">Questions</a><a href="#s-phys">Physicians</a><a href="#s-cand">Candidates</a><a href="#s-app">APPs</a><a href="#s-summ">Summary</a><a href="#s-fy28">FY28 concessions</a><a href="#s-data">Data and sources</a><span style="flex:1"></span><button class="sec" id="navreset" style="margin:5px 0" hidden>Reset to default numbers</button></nav>
+<nav><a href="#s-dir">Directions</a><a href="#s-top">Sites and patients</a><a href="#s-sum">Hours gap</a><a href="#s-sites">Sites</a><a href="#s-shift">Shift types and rates</a><a href="#s-rev">Cost, revenue and margin</a><a href="#s-ask">Questions</a><a href="#s-phys">Physicians</a><a href="#s-cand">Candidates</a><a href="#s-app">APPs</a><a href="#s-summ">Summary</a><a href="#s-fy28">FY28 concessions</a><a href="#s-fy29">FY29 concessions</a><a href="#s-data">Data and sources</a><span style="flex:1"></span><button class="sec" id="navreset" style="margin:5px 0" hidden>Reset to default numbers</button></nav>
 <main id="app" hidden></main>
 <div id="btgf" hidden></div>
 <script>
@@ -331,7 +331,7 @@ function render(){
   add('14','Total EM physician revenue minus physician staffing minus APP staffing',dl(RT.rev-RT.cth-RT.acost)+' a year','Revenue '+usd(RT.rev)+', physicians '+usd(RT.cth)+', APPs '+usd(RT.acost));
   const mk=D.meta.mk||0.88;
   const BT=btgCalc(D),BR=btgCalc(BASE),BN=btgNCalc(D),BRN=btgNCalc(BASE),BTT=BT.back+BN.back;const btgRef=ui.btgRef!=null?ui.btgRef:BR.back+BRN.back;
-  const f28=(X,C)=>{const h=X.sites.filter(s=>['M','P','B','K'].includes(s.id)).reduce((a,s)=>a+s.sched*12,0);return {h,rate:h?C.ph/h:0,conc:C.ph/C.mk-C.ph}};const c2=x=>'$'+x.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});const F28=f28(D,BT),F28R=f28(BASE,BR);const ANESP0=13159091,AP=D.meta.anesProfit!=null?D.meta.anesProfit:ANESP0;
+  const f28=(X,C)=>{const h=X.sites.filter(s=>['M','P','B','K'].includes(s.id)).reduce((a,s)=>a+s.sched*12,0);return {h,rate:h?C.ph/h:0,conc:C.ph/C.mk-C.ph}};const c2=x=>'$'+x.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});const F28=f28(D,BT),F28R=f28(BASE,BR);const f29=(X,C)=>{const h=X.sites.filter(s=>['M','P','B','K'].includes(s.id)).reduce((a,s)=>a+(s.app?s.app.hrs*12:0),0);return {h,rate:h?C.ap/h:0,conc:C.ap/C.mk-C.ap}};const F29=f29(D,BT),F29R=f29(BASE,BR);const ANESP0=13159091,AP=D.meta.anesProfit!=null?D.meta.anesProfit:ANESP0;
   const pdl=x=>Math.abs(x)<0.5?'<span class="muted">no change</span>':`<span class="${x<0?'pos':'neg'}">${x>0?'+':'−'}${usd(Math.abs(x))}</span>`;
   const dlt=x=>Math.abs(x)<0.5?'<span class="muted">no change</span>':`<span class="${x>0?'pos':'neg'}">${x>0?'+':'−'}${usd(Math.abs(x))}</span>`;
   const pay=[]; const pp=(l,h,c,tot)=>pay.push({l,h,c,tot});
@@ -405,6 +405,33 @@ function render(){
   <tr><td>TeamHealth estimated annual profit, EM North sites</td><td class="n">${usd(BN.markup)}</td><td class="n">${usd(BN.markup)}</td><td class="n">${pdl(0)}</td></tr>
   <tr><td>TeamHealth estimated annual profit, anesthesiology</td><td class="n">${usd(AP)}</td><td class="n"><input type="number" class="w2" style="width:120px" id="anesp28" value="${Math.round(AP)}"></td><td class="n">${pdl(0)}</td></tr>
   <tr class="tot"><td>TeamHealth estimated annual profit, total</td><td class="n">${usd(BT.markup+BN.markup+AP)}</td><td class="n">${usd(BT.markup-F28.conc+BN.markup+AP)}</td><td class="n">${pdl(-F28.conc)}</td></tr>
+  </tbody></table></div></section>
+  <section id="s-fy29"><h2>Proposed FY29 APP TGH South Rate Cost Concessions</h2>
+  <div class="note">Proposed for FY29, on top of the FY28 physician rate concession. TGH receives a concession on TeamHealth's markup for APP hours at the South sites including Peds (Main adult, Pediatric ED, Brandon, Kennedy) and pays the APP rates at cost. The administrative concession on line 20 and the FY28 physician rate concession stay in place. Billing, collections and the other direct costs are still paid at cost divided by ${BT.mk}. North sites are unchanged. This covers all four South sites whatever is ticked at the top, and changes as soon as hours or rates are edited anywhere on the page.</div>
+  <div class="wrap" style="max-height:none"><table><thead><tr><th>Line</th><th class="n">South sites with Peds</th><th class="n">Change</th></tr></thead><tbody>
+  <tr><td>APP hours a year</td><td class="n">${f0(F29.h)}</td><td class="n"></td></tr>
+  <tr><td>True mixed APP rate, at cost (TeamHealth APP cost per hour weighted by APP hours at each site)</td><td class="n">${c2(F29.rate)}</td><td class="n"></td></tr>
+  <tr><td>Current mixed APP rate TGH pays, with markup (cost divided by ${BT.mk})</td><td class="n">${c2(F29.rate/BT.mk)}</td><td class="n"></td></tr>
+  <tr><td>Current markup per hour</td><td class="n">${c2(F29.rate/BT.mk-F29.rate)}</td><td class="n"></td></tr>
+  <tr><td>APP cost a year at cost</td><td class="n">${usd(BT.ap)}</td><td class="n"></td></tr>
+  <tr><td>APP cost a year with markup (current)</td><td class="n">${usd(BT.ap/BT.mk)}</td><td class="n"></td></tr>
+  <tr class="tot"><td>Markup concession to TGH a year (TGH pays cost)</td><td class="n">${usd(F29.conc)}</td><td class="n">${dlt(F29.conc-F29R.conc)}</td></tr>
+  </tbody></table></div>
+  <div class="btgbig"><div><div class="btgl">Back to TGH a year with the FY28 physician and FY29 APP rate concessions, all eight sites</div><div class="btgv">${usd(BTT+F28.conc+F29.conc)}</div><div class="btgd">${dlt(F29.conc)} from the FY28 Back to TGH of ${usd(BTT+F28.conc)} &nbsp; ${dlt(F28.conc+F29.conc)} from the current Back to TGH of ${usd(BTT)}</div>
+  <div class="note" style="margin:6px 0 0">South sites with Peds ${usd(BT.back+F28.conc+F29.conc)} (FY28 ${usd(BT.back+F28.conc)}, current ${usd(BT.back)}) &nbsp; North sites ${usd(BN.back)} (unchanged)</div></div></div>
+  <div class="wrap" style="max-height:none"><table><thead><tr><th>Line</th><th class="n">Current</th><th class="n">With FY28 concession</th><th class="n">With FY29 concession</th><th class="n">Change from FY28</th></tr></thead><tbody>
+  <tr><td>Back to TGH, South sites with Peds</td><td class="n">${usd(BT.back)}</td><td class="n">${usd(BT.back+F28.conc)}</td><td class="n">${usd(BT.back+F28.conc+F29.conc)}</td><td class="n">${dlt(F29.conc)}</td></tr>
+  <tr><td>Back to TGH, North sites</td><td class="n">${usd(BN.back)}</td><td class="n">${usd(BN.back)}</td><td class="n">${usd(BN.back)}</td><td class="n">${dlt(0)}</td></tr>
+  <tr class="tot"><td>Back to TGH, all eight sites</td><td class="n">${usd(BTT)}</td><td class="n">${usd(BTT+F28.conc)}</td><td class="n">${usd(BTT+F28.conc+F29.conc)}</td><td class="n">${dlt(F29.conc)}</td></tr>
+  <tr><td>Net anesthesiology cost to TGH after the EM offset</td><td class="n">${usd((D.meta.anes||0)-BTT)}</td><td class="n">${usd((D.meta.anes||0)-BTT-F28.conc)}</td><td class="n">${usd((D.meta.anes||0)-BTT-F28.conc-F29.conc)}</td><td class="n">${dlt(F29.conc)}</td></tr>
+  </tbody></table></div>
+  <h3>TeamHealth estimated annual profit with the FY28 physician and FY29 APP rate concessions</h3>
+  <div class="note">South sites with Peds lose the physician rate markup to the FY28 concession and the APP rate markup to the FY29 concession. TeamHealth keeps its markup on billing, collections and the other direct costs. North sites and anesthesiology are unchanged. EM profit is TeamHealth's markup on what TGH pays (cost divided by ${BT.mk}) and changes with hours and rates on the page. Anesthesiology profit is TeamHealth's 12% margin on the anesthesiology subsidy (Seven Cost Models, held flat) and can be edited.</div>
+  <div class="wrap" style="max-height:none"><table><thead><tr><th>Line</th><th class="n">Current</th><th class="n">With FY28 concession</th><th class="n">With FY29 concession</th><th class="n">Change from FY28</th></tr></thead><tbody>
+  <tr><td>TeamHealth estimated annual profit, EM South sites with Peds</td><td class="n">${usd(BT.markup)}</td><td class="n">${usd(BT.markup-F28.conc)}</td><td class="n">${usd(BT.markup-F28.conc-F29.conc)}</td><td class="n">${pdl(-F29.conc)}</td></tr>
+  <tr><td>TeamHealth estimated annual profit, EM North sites</td><td class="n">${usd(BN.markup)}</td><td class="n">${usd(BN.markup)}</td><td class="n">${usd(BN.markup)}</td><td class="n">${pdl(0)}</td></tr>
+  <tr><td>TeamHealth estimated annual profit, anesthesiology</td><td class="n">${usd(AP)}</td><td class="n">${usd(AP)}</td><td class="n"><input type="number" class="w2" style="width:120px" id="anesp29" value="${Math.round(AP)}"></td><td class="n">${pdl(0)}</td></tr>
+  <tr class="tot"><td>TeamHealth estimated annual profit, total</td><td class="n">${usd(BT.markup+BN.markup+AP)}</td><td class="n">${usd(BT.markup-F28.conc+BN.markup+AP)}</td><td class="n">${usd(BT.markup-F28.conc-F29.conc+BN.markup+AP)}</td><td class="n">${pdl(-F29.conc)}</td></tr>
   </tbody></table></div></section>`;
 
   h+=`<section id="s-ask"><h2>Questions</h2><div class="note">Type a question about placing a hire. This box works from the numbers on this page and only the sites ticked at the top. It handles two kinds of question. Where can I put the hours for a hire at a given clinical FTE or number of hours. Where should I put the hours to raise base salary by a dollar amount, using the base rate for each site and shift. It is a calculator and not a chat assistant.</div>
@@ -555,7 +582,7 @@ function bind(){
   if($('btgotherS'))$('btgotherS').onchange=e=>{D.meta.btg.other=Math.max(0,num(e.target.value));rr()};
   if($('btgotherN'))$('btgotherN').onchange=e=>{D.meta.btgN.other=Math.max(0,num(e.target.value));rr()};
   if($('anes'))$('anes').onchange=e=>{D.meta.anes=Math.max(0,num(e.target.value));rr()};
-  ['anesp','anesp28'].forEach(id=>{if($(id))$(id).onchange=e=>{D.meta.anesProfit=Math.max(0,num(e.target.value));rr()}});
+  ['anesp','anesp28','anesp29'].forEach(id=>{if($(id))$(id).onchange=e=>{D.meta.anesProfit=Math.max(0,num(e.target.value));rr()}});
   if($('btgset'))$('btgset').onclick=()=>{ui.btgRef=btgCalc(D).back+btgNCalc(D).back;ui.btgRefLbl='from the starting point you set';render()};
   if($('btgdef'))$('btgdef').onclick=()=>{ui.btgRef=null;ui.btgRefLbl='';render()};
   if($('mkdiv'))$('mkdiv').onchange=e=>{const v=num(e.target.value);D.meta.mk=(v>0&&v<=1)?v:0.88;rr()};
