@@ -128,7 +128,7 @@ async function unlock(){
     BASE=await decryptWithKey(blob);
     D=JSON.parse(JSON.stringify(BASE));
     try{const ls=localStorage.getItem(LS); if(ls){const st=await decryptWithKey(JSON.parse(ls)); if(st&&st.meta&&st.meta.built===BASE.meta.built&&st.meta.ver===BASE.meta.ver){D=st}}}catch(e){}
-    BASE.sites.forEach(norm);btgCalibrate(BASE);D.sites.forEach(norm);if(D.meta.btg&&D.meta.btg.other==null)D.meta.btg.other=BASE.meta.btg.other;
+    BASE.sites.forEach(norm);btgCalibrate(BASE);btgNCalibrate(BASE);D.sites.forEach(norm);if(D.meta.btg&&D.meta.btg.other==null)D.meta.btg.other=BASE.meta.btg.other;if(D.meta.btgN&&D.meta.btgN.other==null)D.meta.btgN.other=BASE.meta.btgN.other;
     try{const f=JSON.parse(localStorage.getItem(LSF)||'null');if(Array.isArray(f)&&f.length)ui.sel=f.filter(k=>D.sites.some(s=>s.id===k))}catch(e){} if(!ui.sel||!ui.sel.length)ui.sel=D.sites.map(s=>s.id);
     $('gate').remove(); $('app').hidden=false; $('navreset').hidden=false; $('navreset').onclick=resetAll; render();
   }catch(e){ $('pwmsg').textContent='That password did not open the data.' }
@@ -189,6 +189,11 @@ function btgCalc(X){const mk=X.meta.mk||0.88,b=X.meta.btg||{admin:0,other:0};let
   for(const s of X.sites.filter(s=>['M','P','B','K'].includes(s.id))){norm(s);rev+=s.pts*s.apc;const tot=s.shifts.reduce((a,c)=>a+c.mh,0)||1;
     for(const sh of s.shifts){const r=X.rates.find(r=>r.id===sh.type);ph+=(sh.mh/tot)*s.sched*12*r.th;} ap+=s.app?s.app.hrs*12*s.app.rate:0;}
   const other=b.other||0,base=ph+ap+other,markup=base/mk-base;return {rev,ph,ap,other,markup,admin:b.admin||0,back:rev-base-markup-(b.admin||0),mk};}
+function btgNCalc(X){const mk=X.meta.mk||0.88,b=X.meta.btgN||{other:0};let rev=0,ph=0,ap=0;
+  for(const s of X.sites.filter(s=>s.region==='North')){norm(s);rev+=s.pts*s.apc;const tot=s.shifts.reduce((a,c)=>a+c.mh,0)||1;
+    for(const sh of s.shifts){const r=X.rates.find(r=>r.id===sh.type);ph+=(sh.mh/tot)*s.sched*12*r.th;} ap+=s.app?s.app.hrs*12*s.app.rate:0;}
+  const other=b.other||0,base=ph+ap+other,markup=base/mk-base;return {rev,ph,ap,other,markup,admin:0,back:rev-base-markup,mk};}
+function btgNCalibrate(X){const b=X.meta.btgN;if(!b||b.other!=null)return;const c=btgNCalc({...X,meta:{...X.meta,btgN:{...b,other:0}}});b.other=(c.rev-b.target)*c.mk-c.ph-c.ap;}
 function btgCalibrate(X){const b=X.meta.btg;if(!b||b.other!=null)return;const c=btgCalc({...X,meta:{...X.meta,btg:{...b,other:0}}});b.other=(c.rev-b.admin-b.target)*c.mk-c.ph-c.ap;}
 const appSites=()=>D.sites.filter(s=>inSel(s.id));
 /* ---------- render ---------- */
@@ -318,7 +323,7 @@ function render(){
   if(has(PE))add('13a','Pediatric ED contribution margin (no APPs)',dl(PE.rev-PE.cth-PE.acost)+' a year','Revenue '+usd(PE.rev)+', physicians '+usd(PE.cth));
   add('14','Total EM physician revenue minus physician staffing minus APP staffing',dl(RT.rev-RT.cth-RT.acost)+' a year','Revenue '+usd(RT.rev)+', physicians '+usd(RT.cth)+', APPs '+usd(RT.acost));
   const mk=D.meta.mk||0.88;
-  const BT=btgCalc(D),BR=btgCalc(BASE);const btgRef=ui.btgRef!=null?ui.btgRef:BR.back;
+  const BT=btgCalc(D),BR=btgCalc(BASE),BN=btgNCalc(D),BRN=btgNCalc(BASE),BTT=BT.back+BN.back;const btgRef=ui.btgRef!=null?ui.btgRef:BR.back+BRN.back;
   const dlt=x=>Math.abs(x)<0.5?'<span class="muted">no change</span>':`<span class="${x>0?'pos':'neg'}">${x>0?'+':'−'}${usd(Math.abs(x))}</span>`;
   const pay=[]; const pp=(l,h,c,tot)=>pay.push({l,h,c,tot});
   if(has(SO))pp('South sites physicians (Main adult, Brandon, Kennedy)',SO.yr,SO.cth);
@@ -331,18 +336,25 @@ function render(){
   pp('Total, physicians and APPs',RT.yr+RT.ayr,RT.cth+RT.acost,1);
   const summaryHtml=`<section id="s-summ"><h2>Summary</h2><div class="note">Physician rates are the TeamHealth contract rate averaged over each region's scheduled hours by shift type. APP rates are TeamHealth's APP cost per hour by site, averaged over APP hours. Everything here follows the site tick boxes at the top and changes as soon as hours or rates are edited anywhere on the page. Pediatric ED is shown on its own lines so the regions add up to the total.</div>
   <div class="wrap" style="max-height:none"><table><thead><tr><th class="n">#</th><th>Item</th><th class="n">Value</th><th>Hours</th></tr></thead><tbody>${srows.join('')}</tbody></table></div>
-  <h3>Back to TGH, South sites with Peds (Model 4 structure)</h3>
-  <div class="note">Main adult, Pediatric ED, Brandon and Kennedy, always, whatever is ticked at the top. Follows the Model 4 build (full USF, administrative concession, year 1): USF administrative costs pass through at cost and everything else is paid at cost divided by the markup divisor. Billing, collections, scribes, APP malpractice and other direct costs are set so the published numbers return the slide's $6,017,588. USF administrative cost and that line can be edited.</div>
-  <div class="btgbig"><div><div class="btgl">Back to TGH a year</div><div class="btgv">${usd(BT.back)}</div><div class="btgd">${dlt(BT.back-btgRef)} ${ui.btgRefLbl||'from the published numbers'}</div></div>
-  <div class="btgbtn"><button class="sec" id="btgset">Set this as the starting point</button><button class="sec" id="btgdef">Compare to published numbers</button><div class="note" style="margin:6px 0 0">Change any hours or rate on the page and this number and the small box at the bottom right update right away.</div></div></div>
-  <div class="wrap" style="max-height:none"><table><thead><tr><th class="n">#</th><th>Line</th><th class="n">A year</th><th class="n">Change</th></tr></thead><tbody>
-  <tr><td class="n">15</td><td>Revenue, South sites with Peds</td><td class="n">${usd(BT.rev)}</td><td class="n">${dlt(BT.rev-BR.rev)}</td></tr>
-  <tr><td class="n">16</td><td>Less physician cost at contract rates</td><td class="n">(${usd(BT.ph)})</td><td class="n">${dlt(BR.ph-BT.ph)}</td></tr>
-  <tr><td class="n">17</td><td>Less APP cost</td><td class="n">(${usd(BT.ap)})</td><td class="n">${dlt(BR.ap-BT.ap)}</td></tr>
-  <tr><td class="n">18</td><td>Less billing, collections, scribes, APP malpractice and other direct costs, plus the difference between the model's $249.38 physician rate and site contract rates</td><td class="n">(<input type="number" id="btgother" class="w2" style="width:110px" value="${Math.round(BT.other)}">)</td><td class="n">${dlt(BR.other-BT.other)}</td></tr>
-  <tr><td class="n">19</td><td>Less TeamHealth markup on rates (cost divided by ${BT.mk})</td><td class="n">(${usd(BT.markup)})</td><td class="n">${dlt(BR.markup-BT.markup)}</td></tr>
-  <tr><td class="n">20</td><td>Less USF administrative costs at cost (benefits, stipends, department overhead, Dean's tax, malpractice and CME)</td><td class="n">(<input type="number" id="btgadmin" class="w2" style="width:110px" value="${Math.round(BT.admin)}">)</td><td class="n">${dlt(BR.admin-BT.admin)}</td></tr>
-  <tr class="tot"><td class="n">21</td><td>Back to TGH</td><td class="n">${usd(BT.back)}</td><td class="n">${dlt(BT.back-BR.back)}</td></tr>
+  <h3>Back to TGH</h3>
+  <div class="note">South sites with Peds (Main adult, Pediatric ED, Brandon, Kennedy) follow the Model 4 build (full USF, administrative concession, year 1): USF administrative costs pass through at cost and everything else is paid at cost divided by the markup divisor. North sites (Brooksville, Spring Hill, both Crystal River sites) are TeamHealth staffed and paid at cost divided by the markup divisor, with no USF administrative cost. Both always cover their own sites, whatever is ticked at the top. The other direct cost lines are set so the published numbers return the slide's $6,017,588 for the South and $2,041,821 for the North (TeamHealth August 2026 report, North subsidy lines annualized). Lines with a box can be edited.</div>
+  <div class="btgbig"><div><div class="btgl">Back to TGH a year, all eight sites</div><div class="btgv">${usd(BTT)}</div><div class="btgd">${dlt(BTT-btgRef)} ${ui.btgRefLbl||'from the published numbers'}</div>
+  <div class="note" style="margin:6px 0 0">South sites with Peds ${usd(BT.back)} (${dlt(BT.back-BR.back)}) &nbsp; North sites ${usd(BN.back)} (${dlt(BN.back-BRN.back)})</div></div>
+  <div class="btgbtn"><button class="sec" id="btgset">Set this as the starting point</button><button class="sec" id="btgdef">Compare to published numbers</button><div class="note" style="margin:6px 0 0">Change any hours, rate or patient count on the page and this number and the small box at the bottom right update right away.</div></div></div>
+  <div class="wrap" style="max-height:none"><table><thead><tr><th class="n">#</th><th>Line</th><th class="n">South sites with Peds</th><th class="n">Change</th><th class="n">North sites</th><th class="n">Change</th><th class="n">Total</th><th class="n">Change</th></tr></thead><tbody>
+  ${[['15','Revenue','rev',1],['16','Less physician cost at contract rates','ph',-1],['17','Less APP cost','ap',-1],['18','Less billing, collections, scribes, APP malpractice and other direct costs, plus rate differences','other',-1],['19','Less TeamHealth markup on rates (cost divided by '+BT.mk+')','markup',-1],['20','Less USF administrative costs at cost (South only: benefits, stipends, department overhead, Dean\'s tax, malpractice and CME)','admin',-1]].map(([n,l,k,sg1])=>{
+    const cell=(X,Y,id)=>{const v=X[k];const box=(k==='other'||(k==='admin'&&id==='S'))?`(<input type="number" class="w2" style="width:110px" id="btg${k}${id}" value="${Math.round(v)}">)`:(sg1<0?'('+usd(v)+')':usd(v));return `<td class="n">${box}</td><td class="n">${dlt(sg1*(v-Y[k]))}</td>`};
+    return `<tr><td class="n">${n}</td><td>${l}</td>${cell(BT,BR,'S')}${cell(BN,BRN,'N')}<td class="n">${sg1<0?'('+usd(BT[k]+BN[k])+')':usd(BT[k]+BN[k])}</td><td class="n">${dlt(sg1*((BT[k]+BN[k])-(BR[k]+BRN[k])))}</td></tr>`}).join('')}
+  <tr class="tot"><td class="n">21</td><td>Back to TGH</td><td class="n">${usd(BT.back)}</td><td class="n">${dlt(BT.back-BR.back)}</td><td class="n">${usd(BN.back)}</td><td class="n">${dlt(BN.back-BRN.back)}</td><td class="n">${usd(BTT)}</td><td class="n">${dlt(BTT-(BR.back+BRN.back))}</td></tr>
+  </tbody></table></div>
+  <h3>Anesthesiology cost after the EM offset</h3>
+  <div class="note">TGH's anesthesiology subsidy to TeamHealth (from the Seven Cost Models) is reduced by what EM returns to TGH. The subsidy can be edited.</div>
+  <div class="wrap" style="max-height:none"><table><thead><tr><th>Line</th><th class="n">A year</th><th class="n">Change</th></tr></thead><tbody>
+  <tr><td>Anesthesiology subsidy</td><td class="n"><input type="number" class="w2" style="width:120px" id="anes" value="${Math.round(D.meta.anes||0)}"></td><td class="n">${dlt(-((D.meta.anes||0)-(BASE.meta.anes||0)))}</td></tr>
+  <tr><td>Less back to TGH, South sites with Peds</td><td class="n">(${usd(BT.back)})</td><td class="n">${dlt(BT.back-BR.back)}</td></tr>
+  <tr><td>Less back to TGH, North sites</td><td class="n">(${usd(BN.back)})</td><td class="n">${dlt(BN.back-BRN.back)}</td></tr>
+  <tr class="tot"><td>Net anesthesiology cost to TGH</td><td class="n">${usd((D.meta.anes||0)-BTT)}</td><td class="n">${dlt(((BASE.meta.anes||0)-(BR.back+BRN.back))-((D.meta.anes||0)-BTT))}</td></tr>
+  <tr><td>Reduction from the EM offset</td><td class="n">${usd(BTT)}</td><td class="n">${f1(100*BTT/((D.meta.anes)||1))}% of the subsidy</td></tr>
   </tbody></table></div>
   <h3>What TGH pays for clinician hours, with the administrative concession</h3>
   <div class="note">Assumes the administrative concession (Section 1.3.h, USF administrative costs passed through at cost) is in place, while TGH still pays TeamHealth's cost divided by <input type="number" step="0.01" id="mkdiv" class="w" value="${mk}"> on clinician rates (TeamHealth's 12% margin on expense). Physician rates are the TeamHealth contract rate. APP rates are TeamHealth's APP cost per hour. Follows the site tick boxes.</div>
@@ -414,7 +426,7 @@ function render(){
   <li>APP groups and the CDU group are not included. This site covers physician hours.</li>
   <li>Shift types are matched to contract rates as follows. Main Pod day shifts to Main Day, Pod 2 E to Main Midday, Pivot D and Pivot 2 to Pivot Day, Pod night shifts to Main Night, Pivot N to Pivot Night. Brandon 7A and 1P starts to Brandon Day and 7P to 7A to Brandon Night. AM and MID shifts at other sites to Day and PM shifts to Night.</li></ul>
   ${checks.length?`<h3>North physicians counted as contracted from their work pattern</h3><ul class="cl">${checks.map(p=>`<li><b>${esc(p.name)}</b>, ${f0(Object.values(p.alloc).reduce((a,b)=>a+b,0))} a month. ${esc(p.note)}</li>`).join('')}</ul><div class="note">${esc(D.meta.northNot||'')}</div>`:''}</section>`;
-  $('app').innerHTML=h; (()=>{const B=btgCalc(D),R=ui.btgRef!=null?ui.btgRef:btgCalc(BASE).back,d=B.back-R;const f=$('btgf');f.hidden=false;f.innerHTML=`<div class="btgl">Back to TGH a year</div><div class="btgfv">${usd(B.back)}</div><div>${Math.abs(d)<0.5?'<span class="muted">no change</span>':`<span class="${d>0?'pos':'neg'}">${d>0?'+':'−'}${usd(Math.abs(d))}</span>`}</div><a href="#s-summ">Details</a>`})(); $('navreset').disabled=!dirty(); bind(); loadCVs(); window.scrollTo(0,y);
+  $('app').innerHTML=h; (()=>{const B={back:btgCalc(D).back+btgNCalc(D).back},R=ui.btgRef!=null?ui.btgRef:btgCalc(BASE).back+btgNCalc(BASE).back,d=B.back-R;const f=$('btgf');f.hidden=false;f.innerHTML=`<div class="btgl">Back to TGH a year</div><div class="btgfv">${usd(B.back)}</div><div>${Math.abs(d)<0.5?'<span class="muted">no change</span>':`<span class="${d>0?'pos':'neg'}">${d>0?'+':'−'}${usd(Math.abs(d))}</span>`}</div><a href="#s-summ">Details</a>`})(); $('navreset').disabled=!dirty(); bind(); loadCVs(); window.scrollTo(0,y);
 }
 
 /* ---------- questions ---------- */
@@ -493,9 +505,11 @@ function bind(){
   $('addp').onclick=()=>{D.phys.unshift({name:'New physician',emp:'USF EM',src:'Entered on this site',alloc:{M:0},sa:{},sheet:null,oct:{},on:true,note:'',added:true});ui.q2='';ui.emp='all';rr()};
   $('psearch').oninput=e=>{ui.q2=e.target.value;const pos=e.target.selectionStart;render();const n=$('psearch');n.focus();n.setSelectionRange(pos,pos)};
   $('pemp').onchange=e=>{ui.emp=e.target.value;render()}; 
-  if($('btgadmin'))$('btgadmin').onchange=e=>{D.meta.btg.admin=Math.max(0,num(e.target.value));rr()};
-  if($('btgother'))$('btgother').onchange=e=>{D.meta.btg.other=Math.max(0,num(e.target.value));rr()};
-  if($('btgset'))$('btgset').onclick=()=>{ui.btgRef=btgCalc(D).back;ui.btgRefLbl='from the starting point you set';render()};
+  if($('btgadminS'))$('btgadminS').onchange=e=>{D.meta.btg.admin=Math.max(0,num(e.target.value));rr()};
+  if($('btgotherS'))$('btgotherS').onchange=e=>{D.meta.btg.other=Math.max(0,num(e.target.value));rr()};
+  if($('btgotherN'))$('btgotherN').onchange=e=>{D.meta.btgN.other=Math.max(0,num(e.target.value));rr()};
+  if($('anes'))$('anes').onchange=e=>{D.meta.anes=Math.max(0,num(e.target.value));rr()};
+  if($('btgset'))$('btgset').onclick=()=>{ui.btgRef=btgCalc(D).back+btgNCalc(D).back;ui.btgRefLbl='from the starting point you set';render()};
   if($('btgdef'))$('btgdef').onclick=()=>{ui.btgRef=null;ui.btgRefLbl='';render()};
   if($('mkdiv'))$('mkdiv').onchange=e=>{const v=num(e.target.value);D.meta.mk=(v>0&&v<=1)?v:0.88;rr()};
   $('ask').onclick=answer;
