@@ -12,7 +12,10 @@ body{margin:0;font:14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,
 header{background:var(--green);color:#fff;padding:14px 22px}
 header h1{margin:0;font-size:19px;font-weight:600}
 header .sub{opacity:.85;font-size:12.5px;margin-top:2px}
-nav{background:#fff;border-bottom:1px solid var(--line);padding:0 14px;position:sticky;top:0;z-index:5;display:flex;flex-wrap:wrap}
+nav{background:#fff;border-bottom:1px solid var(--line);padding:0 14px;position:sticky;top:0;z-index:5;display:flex;flex-wrap:wrap;align-items:center}
+.fbox{display:flex;flex-wrap:wrap;gap:6px 16px;margin:8px 0}.fbox label{white-space:nowrap}
+.presets{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 2px}.presets button{padding:4px 10px;font-size:12.5px}
+.presets button.on{background:var(--green);color:#fff}
 nav a{padding:10px 10px;color:var(--ink);text-decoration:none;font-size:13px;border-bottom:2px solid transparent}
 nav a:hover{border-color:var(--green)}
 main{max-width:1500px;margin:0 auto;padding:16px 18px 80px}
@@ -65,7 +68,7 @@ ul.cl{margin:6px 0;padding-left:18px}ul.cl li{margin:3px 0}
   <div id="pwmsg" class="neg" style="margin-top:8px"></div>
 </div></div>
 <header><h1>TGH ED Staffing Hours</h1><div class="sub" id="hsub"></div></header>
-<nav><a href="#s-sum">Hours gap</a><a href="#s-sites">Sites</a><a href="#s-shift">Shift types and rates</a><a href="#s-ask">Questions</a><a href="#s-phys">Physicians</a><a href="#s-cand">Candidates</a><a href="#s-data">Data and sources</a></nav>
+<nav><a href="#s-sum">Hours gap</a><a href="#s-sites">Sites</a><a href="#s-shift">Shift types and rates</a><a href="#s-rev">Revenue and cost</a><a href="#s-ask">Questions</a><a href="#s-phys">Physicians</a><a href="#s-cand">Candidates</a><a href="#s-data">Data and sources</a><span style="flex:1"></span><button class="sec" id="navreset" style="margin:5px 0" hidden>Reset to default numbers</button></nav>
 <main id="app" hidden></main>
 <script>
 "use strict";
@@ -78,8 +81,12 @@ async function encryptObj(obj){const iv=crypto.getRandomValues(new Uint8Array(12
   const ct=await crypto.subtle.encrypt({name:'AES-GCM',iv},KEY.key,enc.encode(JSON.stringify(obj)));
   return {v:2,it:KEY.it,salt:b64(KEY.salt),iv:b64(iv),data:b64(ct)}}
 async function decryptWithKey(blob){const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:unb64(blob.iv)},KEY.key,unb64(blob.data));return JSON.parse(dec.decode(pt))}
-let KEY=null,BASE=null,D=null,ui={q:'',emp:'all',site:'all',open:{},strict:true,ans:''};
-const LS='edstaffing.v2.state';
+let KEY=null,BASE=null,D=null,ui={q:'',emp:'all',open:{},strict:true,ans:'',sel:null,qafter:false};
+const LS='edstaffing.v2.state', LSF='edstaffing.v2.sites';
+const PRESETS=[['All sites',null],['Peds EM only',['P']],['TGH Main only',['M']],['Kennedy and BHP',['K','B']],['Main, Kennedy and BHP',['M','K','B']],['All North',['BV','SH','CE','CM']],['Brooksville, Main, Kennedy and BHP',['BV','M','K','B']],['Crystal River and Spring Hill',['CE','CM','SH']]];
+const inSel=k=>ui.sel.includes(k);
+function setSel(a){ui.sel=a||D.sites.map(s=>s.id);try{localStorage.setItem(LSF,JSON.stringify(ui.sel))}catch(e){}render()}
+function resetAll(){D=JSON.parse(JSON.stringify(BASE));try{localStorage.removeItem(LS)}catch(e){}render()}
 const $=id=>document.getElementById(id);
 const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const f0=x=>Math.round(x).toLocaleString('en-US');
@@ -97,8 +104,9 @@ async function unlock(){
     KEY={key:await deriveKey(pw,salt,it),salt,it};
     BASE=await decryptWithKey(blob);
     D=JSON.parse(JSON.stringify(BASE));
-    try{const ls=localStorage.getItem(LS); if(ls){const st=await decryptWithKey(JSON.parse(ls)); if(st&&st.meta&&st.meta.built===BASE.meta.built){D=st}}}catch(e){}
-    $('gate').remove(); $('app').hidden=false; render();
+    try{const ls=localStorage.getItem(LS); if(ls){const st=await decryptWithKey(JSON.parse(ls)); if(st&&st.meta&&st.meta.built===BASE.meta.built&&st.meta.ver===BASE.meta.ver){D=st}}}catch(e){}
+    try{const f=JSON.parse(localStorage.getItem(LSF)||'null');if(Array.isArray(f)&&f.length)ui.sel=f.filter(k=>D.sites.some(s=>s.id===k))}catch(e){} if(!ui.sel||!ui.sel.length)ui.sel=D.sites.map(s=>s.id);
+    $('gate').remove(); $('app').hidden=false; $('navreset').hidden=false; $('navreset').onclick=resetAll; render();
   }catch(e){ $('pwmsg').textContent='That password did not open the data.' }
 }
 $('go').onclick=unlock; $('pw').addEventListener('keydown',e=>{if(e.key==='Enter')unlock()});
@@ -126,19 +134,21 @@ function model(){
   // candidates, placed in order. A candidate marked auto goes where open hours remain.
   const rem={}; for(const k in m.site) rem[k]=m.site[k].open;
   m.cand=D.cands.map(c=>{
-    const pl={}; if(!c.on) return {c,pl};
-    const put=(k,h)=>{if(!h)return;pl[k]=(pl[k]||0)+h;rem[k]-=h;m.site[k].cand+=h};
-    const spread=(h,ids,mode)=>{ if(!h) return;
+    const pl={}; if(!c.on) return {c,pl,out:0};
+    let out=0;
+    const put=(k,h)=>{if(!h)return;if(!inSel(k)){out+=h;return}pl[k]=(pl[k]||0)+h;rem[k]-=h;m.site[k].cand+=h};
+    const spread=(h,all,mode)=>{ if(!h) return;
       if(mode&&mode!=='auto'&&mode!=='even'){put(mode,h);return}
+      const ids=all.filter(inSel); if(!ids.length){out+=h;return}
       const need=ids.map(k=>Math.max(0,rem[k])); const tn=need.reduce((a,b)=>a+b,0);
       ids.forEach((k,i)=>put(k,(mode==='even'||tn<=0)?h/ids.length:h*need[i]/tn)); };
     put('M',num(c.main));
     spread(num(c.fsed),['B','K'],c.fsedSite);
     spread(num(c.north),['BV','SH','CE','CM'],c.northSite);
-    return {c,pl};
+    return {c,pl,out};
   });
   for(const k in m.site){m.site[k].after=m.site[k].open-m.site[k].cand}
-  const agg=f=>{const o={sched:0,con:0,unc:0,open:0,cand:0,after:0};for(const k in m.site){if(f(m.site[k].s))for(const q in o)o[q]+=m.site[k][q]}return o};
+  const agg=f=>{const o={sched:0,con:0,unc:0,open:0,cand:0,after:0,n:0};for(const k in m.site){if(inSel(k)&&f(m.site[k].s)){o.n++;for(const q in o)if(q!=='n')o[q]+=m.site[k][q]}}return o};
   m.tot={all:agg(()=>true),South:agg(s=>s.region==='South'),North:agg(s=>s.region==='North')};
   return m;
 }
@@ -150,22 +160,24 @@ function shiftTypes(m,sid){ // hours by contract shift type at a site, with open
 
 /* ---------- render ---------- */
 function render(){
-  const y=window.scrollY, m=model(), F=D.meta.fteHours;
+  const y=window.scrollY, m=model(), F=D.meta.fteHours, T=m.tot;
   $('hsub').textContent=`Scheduled hours from Shift Admin for ${D.meta.month}, scaled to an average month. Built ${D.meta.built}. 1.0 clinical FTE is ${F} hours a month (${F*12} a year).`;
-  const T=m.tot;
   const kpi=(v,l,s,c)=>`<div class="kpi ${c||''}"><div class="v">${v}</div><div class="l">${l}</div>${s?`<div class="s">${s}</div>`:''}</div>`;
   const fte=h=>f2(h/F)+' cFTE';
-  let h=`${dirty()?`<div class="dirty">You have changes that are stored only in this browser. To share them, use Download updated data file under Data and sources. <button class="lnk" id="reset1">Reset to the published numbers</button></div>`:''}
+  const selSites=D.sites.filter(s=>inSel(s.id));
+  const block=(o,title,extra)=>`<h3>${title}</h3><div class="kpis">${kpi(f0(o.sched),'Scheduled hours a month')}${kpi(f0(o.con),'Contracted hours a month',extra||'')}${kpi(sg(o.open),'Open hours a month',fte(o.open))}${kpi(f0(o.cand),'Candidate hours included',fte(o.cand))}${kpi(sg(o.after),'Gap after candidates',fte(o.after),'gap')}${kpi(f0(o.unc),'Hours now worked by physicians with no contract hours on file','October schedule')}</div>`;
+  const preset=PRESETS.map(([l,a],i)=>{const want=(a||D.sites.map(s=>s.id)).slice().sort().join(),now=ui.sel.slice().sort().join();return `<button class="sec ${want===now?'on':''}" data-preset="${i}">${esc(l)}</button>`}).join('');
+  const northNote=selSites.some(s=>s.region==='North')?'North contract hours are not visible in Shift Admin with this login':'';
+  let h=`${dirty()?`<div class="dirty">You have changed numbers on this page. The changes are kept only in this browser. <button class="lnk" id="reset1">Reset to default numbers</button></div>`:''}
   <section id="s-sum"><h2>Hours gap</h2>
-  <div class="note">Open hours are scheduled hours minus contracted hours. A positive number is hours with no contracted physician behind them. Candidate hours from the Candidates section reduce the gap, and every number here changes as you edit hours below.</div>
-  <h3>South sites (Main adult, Main pediatric, Brandon, Kennedy)</h3>
-  <div class="kpis">${kpi(f0(T.South.sched),'Scheduled hours a month')}${kpi(f0(T.South.con),'Contracted hours a month')}${kpi(sg(T.South.open),'Open hours a month',fte(T.South.open))}${kpi(f0(T.South.cand),'Candidate hours included',fte(T.South.cand))}${kpi(sg(T.South.after),'Gap after candidates',fte(T.South.after),'gap')}${kpi(f0(T.South.unc),'Hours now worked by physicians with no contract hours on file','October schedule')}</div>
-  <h3>North sites (Brooksville, Spring Hill, Crystal River)</h3>
-  <div class="kpis">${kpi(f0(T.North.sched),'Scheduled hours a month')}${kpi(f0(T.North.con),'Contracted hours a month','North contract hours are not visible in Shift Admin with this login')}${kpi(sg(T.North.open),'Open hours a month',fte(T.North.open))}${kpi(f0(T.North.cand),'Candidate hours included',fte(T.North.cand))}${kpi(sg(T.North.after),'Gap after candidates',fte(T.North.after),'gap')}${kpi(f0(T.North.unc),'Hours now worked by physicians with no contract hours on file','October schedule')}</div>
+  <div class="note">Open hours are scheduled hours minus contracted hours. A positive number is hours with no contracted physician behind them. Every number on this page uses only the sites ticked below, and changes when you edit scheduled hours, a physician's contracted hours or a candidate's hours.</div>
+  <div class="presets">${preset}</div>
+  <div class="fbox">${D.sites.map(s=>`<label><input type="checkbox" data-sel="${s.id}" ${inSel(s.id)?'checked':''}> ${esc(s.name)}</label>`).join('')}</div>
+  ${selSites.length?block(T.all,`Selected sites (${selSites.map(s=>esc(s.name)).join(', ')})`,northNote):'<div class="note">No sites are ticked.</div>'}
+  ${T.South.n&&T.North.n?block(T.South,'South sites in the selection')+block(T.North,'North sites in the selection',northNote):''}
   <div class="row"><label><input type="checkbox" id="strict" ${ui.strict?'':'checked'}> Count physicians with no contract hours on file at their October scheduled hours</label></div>
   </section>`;
 
-  // sites
   const srow=(x)=>{const s=x.s,op=ui.open[s.id];
     let r=`<tr><td><button class="lnk" data-tog="${s.id}">${op?'Hide':'Show'} shifts</button></td><td><b>${esc(s.name)}</b></td><td>${s.region}</td>
     <td class="n"><input type="number" class="w" step="1" data-sched="${s.id}" value="${Math.round(s.sched)}"></td>
@@ -173,72 +185,78 @@ function render(){
     if(op){ r+=shiftTypes(m,s.id).map(t=>`<tr class="sub"><td></td><td colspan="2">${esc(t.r.label)}<div class="note" style="margin:0">${esc(t.names.join(', '))}</div></td><td class="n">${f0(t.sched)}</td><td class="n">${f0(t.sched-t.open)}</td><td class="n">${sg(t.open)}</td><td class="n">${f2(t.open/F)}</td><td class="n">${f0(t.open-t.after)}</td><td class="n">${sg(t.after)}</td><td class="n">TeamHealth rate ${usd(t.r.th)}</td><td class="n">Base ${usd(t.r.base)}</td></tr>`).join('') }
     return r};
   const trow=(l,o)=>`<tr class="tot"><td></td><td>${l}</td><td></td><td class="n">${f0(o.sched)}</td><td class="n">${f0(o.con)}</td><td class="n">${sg(o.open)}</td><td class="n">${f2(o.open/F)}</td><td class="n">${f0(o.cand)}</td><td class="n">${sg(o.after)}</td><td class="n">${f2(o.after/F)}</td><td class="n">${f0(o.unc)}</td></tr>`;
+  const sS=selSites.filter(s=>s.region==='South'),sN=selSites.filter(s=>s.region==='North');
   h+=`<section id="s-sites"><h2>Sites</h2><div class="note">Scheduled hours a month can be changed up or down in the yellow boxes. Show shifts breaks a site into its shift types, with open hours spread in proportion to the site's shift mix.</div>
   <div class="wrap"><table><thead><tr><th></th><th>Site</th><th>Region</th><th class="n">Scheduled hr/mo</th><th class="n">Contracted hr/mo</th><th class="n">Open hr/mo</th><th class="n">Open cFTE</th><th class="n">Candidate hr/mo</th><th class="n">Gap after candidates</th><th class="n">Gap cFTE</th><th class="n">No contract on file, Oct hr</th></tr></thead><tbody>
-  ${D.sites.filter(s=>s.region==='South').map(s=>srow(m.site[s.id])).join('')}${trow('South total',T.South)}
-  ${D.sites.filter(s=>s.region==='North').map(s=>srow(m.site[s.id])).join('')}${trow('North total',T.North)}${trow('All sites',T.all)}</tbody></table></div></section>`;
+  ${sS.map(s=>srow(m.site[s.id])).join('')}${sS.length&&sN.length?trow('South total',T.South):''}
+  ${sN.map(s=>srow(m.site[s.id])).join('')}${sS.length&&sN.length?trow('North total',T.North):''}${trow('Selected sites',T.all)}</tbody></table></div></section>`;
 
-  // shift types and rates
-  const st={}; for(const s of D.sites) for(const t of shiftTypes(m,s.id)){const o=st[t.type]||(st[t.type]={sched:0,open:0,after:0});o.sched+=t.sched;o.open+=t.open;o.after+=t.after}
-  h+=`<section id="s-shift"><h2>Shift types and contract rates</h2><div class="note">TeamHealth rate is the hourly rate in the FY27 USF and TeamHealth agreement, Attachment A. Base rate is the physician hourly base from the 1.0 FTE offer model. Spread is the difference, which funds incentive pay. Rates can be edited.</div>
-  <div class="wrap"><table><thead><tr><th>Shift type</th><th class="n">TeamHealth rate per hour</th><th class="n">Physician base rate per hour</th><th class="n">Spread per hour</th><th class="n">Scheduled hr/mo</th><th class="n">Open hr/mo</th><th class="n">Gap after candidates</th><th class="n">Annual TeamHealth revenue on open hours</th></tr></thead><tbody>
-  ${D.rates.map(r=>{const o=st[r.id]||{sched:0,open:0,after:0};return `<tr><td>${esc(r.label)}</td><td class="n"><input type="number" data-rate="${r.id}" data-f="th" value="${r.th}"></td><td class="n"><input type="number" data-rate="${r.id}" data-f="base" value="${r.base}"></td><td class="n">${usd(r.th-r.base)}</td><td class="n">${f0(o.sched)}</td><td class="n">${sg(o.open)}</td><td class="n">${sg(o.after)}</td><td class="n">${usd(Math.max(0,o.open)*12*r.th)}</td></tr>`}).join('')}
+  const st={}; for(const s of selSites) for(const t of shiftTypes(m,s.id)){const o=st[t.type]||(st[t.type]={sched:0,open:0,after:0});o.sched+=t.sched;o.open+=t.open;o.after+=t.after}
+  const usedRates=D.rates.filter(r=>st[r.id]);
+  h+=`<section id="s-shift"><h2>Shift types and contract rates</h2><div class="note">TeamHealth rate is the hourly rate TeamHealth pays USF in the FY27 USF and TeamHealth agreement, Attachment A. Base rate is the physician hourly base from the 1.0 FTE offer model. Spread is the difference, which funds incentive pay. Rates can be edited. The last column is open hours a month times 12 times the TeamHealth rate. It is what the contract would pay each year for the open hours if a USF physician worked them, which is the money available to fund a hire for those hours (base pay plus the spread toward incentive).</div>
+  <div class="wrap"><table><thead><tr><th>Shift type</th><th class="n">TeamHealth rate per hour</th><th class="n">Physician base rate per hour</th><th class="n">Spread per hour</th><th class="n">Scheduled hr/mo</th><th class="n">Open hr/mo</th><th class="n">Gap after candidates</th><th class="n">Annual contract payment for open hours</th></tr></thead><tbody>
+  ${usedRates.map(r=>{const o=st[r.id];return `<tr><td>${esc(r.label)}</td><td class="n"><input type="number" data-rate="${r.id}" data-f="th" value="${r.th}"></td><td class="n"><input type="number" data-rate="${r.id}" data-f="base" value="${r.base}"></td><td class="n">${usd(r.th-r.base)}</td><td class="n">${f0(o.sched)}</td><td class="n">${sg(o.open)}</td><td class="n">${sg(o.after)}</td><td class="n">${usd(Math.max(0,o.open)*12*r.th)}</td></tr>`}).join('')}
   </tbody></table></div></section>`;
 
-  // questions
-  h+=`<section id="s-ask"><h2>Questions</h2><div class="note">Type a question about placing a hire. This box works from the numbers on this page. It handles two kinds of question. Where can I put the hours for a hire at a given clinical FTE or number of hours. Where should I put the hours to raise base salary by a dollar amount, using the base rate for each site and shift. It is a calculator and not a chat assistant.</div>
+  // revenue and cost by site
+  const rv=selSites.map(s=>{const yr=s.sched*12, enc=yr*s.eph, rev=enc*s.apc; let cth=0,cb=0; for(const t of shiftTypes(m,s.id)){cth+=t.sched*12*t.r.th;cb+=t.sched*12*t.r.base} return {s,yr,enc,rev,cth,cb}});
+  const RT=rv.reduce((a,r)=>{a.yr+=r.yr;a.enc+=r.enc;a.rev+=r.rev;a.cth+=r.cth;a.cb+=r.cb;return a},{yr:0,enc:0,rev:0,cth:0,cb:0});
+  const dl=x=>`<span class="${x<0?'neg':'pos'}">${x<0?'('+usd(-x)+')':usd(x)}</span>`;
+  h+=`<section id="s-rev"><h2>Projected professional fee revenue and physician cost by site</h2><div class="note">Revenue is scheduled physician hours a year times encounters per physician hour times Net APC (net professional fee collections per visit). Net APC and encounters per physician hour come from your June 2026 site APC model. Encounters per physician hour divides all site encounters by physician hours, so it includes patients seen by APPs. APP cost is not in the cost columns. Cost is the same hours priced by shift type at the TeamHealth contract rate, and again at the physician base rate. Net APC, encounters per hour and scheduled hours can be edited.</div>
+  <div class="wrap"><table><thead><tr><th>Site</th><th class="n">Scheduled hr/yr</th><th class="n">Encounters per physician hour</th><th class="n">Projected encounters</th><th class="n">Net APC</th><th class="n">Projected revenue</th><th class="n">Revenue per physician hour</th><th class="n">Cost at TeamHealth rate</th><th class="n">Delta (revenue minus cost)</th><th class="n">Cost at physician base rate</th><th class="n">Delta (revenue minus base cost)</th></tr></thead><tbody>
+  ${rv.map(r=>`<tr><td>${esc(r.s.name)}</td><td class="n">${f0(r.yr)}</td><td class="n"><input type="number" step="0.01" data-eph="${r.s.id}" value="${r.s.eph}"></td><td class="n">${f0(r.enc)}</td><td class="n"><input type="number" step="0.01" data-apc="${r.s.id}" value="${r.s.apc}"></td><td class="n">${usd(r.rev)}</td><td class="n">${usd(r.rev/(r.yr||1))}</td><td class="n">${usd(r.cth)}</td><td class="n">${dl(r.rev-r.cth)}</td><td class="n">${usd(r.cb)}</td><td class="n">${dl(r.rev-r.cb)}</td></tr>`).join('')}
+  <tr class="tot"><td>Selected sites</td><td class="n">${f0(RT.yr)}</td><td class="n">${f2(RT.enc/(RT.yr||1))}</td><td class="n">${f0(RT.enc)}</td><td class="n">${usd(RT.rev/(RT.enc||1))}</td><td class="n">${usd(RT.rev)}</td><td class="n">${usd(RT.rev/(RT.yr||1))}</td><td class="n">${usd(RT.cth)}</td><td class="n">${dl(RT.rev-RT.cth)}</td><td class="n">${usd(RT.cb)}</td><td class="n">${dl(RT.rev-RT.cb)}</td></tr></tbody></table></div>
+  <div class="note">The cost at the TeamHealth rate is what is paid per physician hour under the FY27 agreement. It leaves out APPs, malpractice, billing and TeamHealth overhead and margin, so the delta is not a site margin.</div></section>`;
+
+  h+=`<section id="s-ask"><h2>Questions</h2><div class="note">Type a question about placing a hire. This box works from the numbers on this page and only the sites ticked at the top. It handles two kinds of question. Where can I put the hours for a hire at a given clinical FTE or number of hours. Where should I put the hours to raise base salary by a dollar amount, using the base rate for each site and shift. It is a calculator and not a chat assistant.</div>
   <textarea id="q" placeholder="Examples. If I hire someone at 0.5 clinical where can I put their hours?   If I need to increase the salary by $15,000 for a 1.0 hire where should I put them?">${esc(ui.q)}</textarea>
-  <div class="row"><label>Limit to <select id="qreg"><option value="adult">Main adult, Brandon and Kennedy</option><option value="South">South sites with pediatrics</option><option value="North">North sites</option><option value="all">All sites</option></select></label>
-  <label><input type="checkbox" id="qafter" ${ui.qafter?'checked':''}> Use the gap after the counted candidates</label><button id="ask">Answer</button></div>
+  <div class="row"><label><input type="checkbox" id="qafter" ${ui.qafter?'checked':''}> Use the gap after the counted candidates</label><button id="ask">Answer</button></div>
   <div id="ans">${ui.ans}</div></section>`;
 
-  // physicians
-  const sids=SID(); const ql=ui.q2||'';
-  const rows=D.phys.map((p,i)=>({p,i})).filter(({p})=>(!ql||p.name.toLowerCase().includes(ql.toLowerCase()))&&(ui.emp==='all'||p.emp===ui.emp)&&(ui.site==='all'||(p.alloc[ui.site]||0)>0||(p.oct[ui.site]||0)>0));
+  const sids=SID().filter(inSel); const ql=ui.q2||'';
+  const rows=D.phys.map((p,i)=>({p,i})).filter(({p})=>(p.added||sids.some(k=>(p.alloc[k]||0)>0||(p.oct[k]||0)>0))&&(!ql||p.name.toLowerCase().includes(ql.toLowerCase()))&&(ui.emp==='all'||p.emp===ui.emp));
   const empTag=e=>`<span class="tag ${e==='USF EM'?'usf':(e==='Pediatric EM'?'pe':'th')}">${esc(e)}</span>`;
-  h+=`<section id="s-phys"><h2>Physicians and contracted hours</h2><div class="note">Contracted hours a month for each physician, by site. Hours come from Shift Admin committed hours. Where Shift Admin splits a physician across Main, Brandon and Kennedy that split is used. Otherwise the total is spread across sites by where the physician was scheduled in October. Every yellow box can be edited. Clear the Count box to take someone out of the model.</div>
-  <div class="row"><input type="text" id="psearch" placeholder="Find a physician" value="${esc(ql)}"><select id="pemp">${['all','USF EM','TeamHealth or other','Pediatric EM'].map(e=>`<option value="${e}" ${ui.emp===e?'selected':''}>${e==='all'?'All employers':e}</option>`).join('')}</select>
-  <select id="psite"><option value="all">All sites</option>${D.sites.map(s=>`<option value="${s.id}" ${ui.site===s.id?'selected':''}>${esc(s.name)}</option>`).join('')}</select><span class="note">${rows.length} of ${D.phys.length} shown</span><button class="sec" id="addp">Add a physician</button></div>
-  <div class="wrap"><table><thead><tr><th>Count</th><th>Physician</th><th>Employer</th><th class="n">Contracted hr/mo</th><th class="n">cFTE</th>${D.sites.map(s=>`<th class="n" title="${esc(s.name)}">${esc(s.name.replace('TGH ','').replace('Crystal River','CR').replace('Emergency Center','EC').replace('Medical Center','MC').replace('Healthplex',''))}</th>`).join('')}<th class="n">Oct scheduled</th><th class="n">FACULTY DATA sheet</th><th>Source</th></tr></thead><tbody>
+  const short=n=>n.replace('TGH ','').replace('Crystal River','CR').replace('Emergency Center','EC').replace('Medical Center','MC').replace('Healthplex','');
+  h+=`<section id="s-phys"><h2>Physicians and contracted hours</h2><div class="note">Contracted hours a month for each physician, by site. Hours come from Shift Admin committed hours, or from your corrections where the source says so. Where Shift Admin gives one total, it is spread across sites by where the physician was scheduled in October. Every yellow box can be edited. Clear the Count box to take someone out of the model. Only physicians with hours at a selected site are listed.</div>
+  <div class="row"><input type="text" id="psearch" placeholder="Find a physician" value="${esc(ql)}"><select id="pemp">${['all','USF EM','TeamHealth or other','Pediatric EM'].map(e=>`<option value="${e}" ${ui.emp===e?'selected':''}>${e==='all'?'All employers':e}</option>`).join('')}</select><span class="note">${rows.length} shown</span><button class="sec" id="addp">Add a physician</button></div>
+  <div class="wrap"><table><thead><tr><th>Count</th><th>Physician</th><th>Employer</th><th class="n">Contracted hr/mo, all sites</th><th class="n">cFTE</th>${sids.map(k=>{const s=m.site[k].s;return `<th class="n" title="${esc(s.name)}">${esc(short(s.name))}</th>`}).join('')}<th class="n">Oct scheduled</th><th class="n">FACULTY DATA sheet</th><th>Source</th></tr></thead><tbody>
   ${rows.map(({p,i})=>{const tot=Object.values(p.alloc).reduce((a,b)=>a+b,0),oc=Object.values(p.oct).reduce((a,b)=>a+b,0);
     return `<tr class="${p.on?'':'off'}"><td><input type="checkbox" data-pon="${i}" ${p.on?'checked':''}></td><td>${p.added?`<input type="text" data-pname="${i}" value="${esc(p.name)}" style="width:150px">`:esc(p.name)} ${p.note?`<span class="flag" title="${esc(p.note)}">&#9873;</span>`:''}</td><td>${empTag(p.emp)}</td>
     <td class="n"><input type="number" data-ptot="${i}" value="${f1(tot).replace(/,/g,'')}"></td><td class="n">${f2(tot/F)}</td>
     ${sids.map(k=>`<td class="n"><input type="number" data-pa="${i}" data-k="${k}" value="${p.alloc[k]?f1(p.alloc[k]).replace(/,/g,''):''}" placeholder="${p.oct[k]?'('+f0(p.oct[k])+')':''}"></td>`).join('')}
     <td class="n">${oc?f0(oc):''}</td><td class="n">${p.sheet==null?'':p.sheet}</td><td class="note" style="margin:0">${esc(p.src)}</td></tr>`}).join('')}
-  </tbody></table></div><div class="note">Grey numbers in brackets are October scheduled hours at that site. A flag marks an entry to check. Hover over it to read why.</div></section>`;
+  </tbody></table></div><div class="note">Grey numbers in brackets are October scheduled hours at that site.</div></section>`;
 
-  // candidates
   const copt=(v,ids)=>`<option value="auto" ${v==='auto'?'selected':''}>Where the model shows need</option><option value="even" ${v==='even'?'selected':''}>Even split</option>${ids.map(k=>`<option value="${k}" ${v===k?'selected':''}>${esc(m.site[k].s.name)}</option>`).join('')}`;
-  const ct=m.cand.reduce((a,x)=>{if(x.c.on){a.f+=num(x.c.fsed);a.m+=num(x.c.main);a.n+=num(x.c.north)}return a},{f:0,m:0,n:0});
-  h+=`<section id="s-cand"><h2>Candidates</h2><div class="note">Hours a month for each candidate from the recruitment Google Sheet. FSED hours go to Brandon and Kennedy, and North hours go to the four North sites, in proportion to open hours unless you choose a site. Changing hours or the Count box changes the gap at the top. A CV added here is kept only in this browser on this computer. It is not uploaded and other people who open the link will not see it.</div>
-  <div class="wrap"><table><thead><tr><th>Count</th><th>Candidate</th><th>Role</th><th class="n">Main hr/mo</th><th class="n">FSED hr/mo</th><th>FSED placement</th><th class="n">North hr/mo</th><th>North placement</th><th class="n">Total hr/mo</th><th class="n">cFTE</th><th>Placed at</th><th>CV</th><th></th></tr></thead><tbody>
-  ${m.cand.map(({c,pl},i)=>{const t=num(c.main)+num(c.fsed)+num(c.north);return `<tr class="${c.on?'':'off'}"><td><input type="checkbox" data-con="${i}" ${c.on?'checked':''}></td><td><input type="text" data-cf="${i}" data-f="name" value="${esc(c.name)}" style="width:130px"></td><td><input type="text" data-cf="${i}" data-f="role" value="${esc(c.role)}" style="width:170px"></td>
+  const ct=m.cand.reduce((a,x)=>{if(x.c.on){const ins=Object.values(x.pl).reduce((p,q)=>p+q,0);a.in+=ins;a.out+=x.out}return a},{in:0,out:0});
+  h+=`<section id="s-cand"><h2>Candidates</h2><div class="note">Hours a month for each candidate from the recruitment Google Sheet. Main hours go to TGH Main adult. FSED hours go to Brandon and Kennedy, and North hours go to the four North sites, in proportion to open hours unless you choose a site. Hours at sites that are not ticked at the top are shown as outside the selection and do not change the gap. A CV added here is kept only in this browser on this computer. It is not uploaded and other people who open the link will not see it.</div>
+  <div class="wrap"><table><thead><tr><th>Count</th><th>Candidate</th><th>Role</th><th class="n">Main hr/mo</th><th class="n">FSED hr/mo</th><th>FSED placement</th><th class="n">North hr/mo</th><th>North placement</th><th class="n">Total hr/mo</th><th class="n">cFTE</th><th>Placed at selected sites</th><th class="n">Outside selection</th><th>CV</th><th></th></tr></thead><tbody>
+  ${m.cand.map(({c,pl,out},i)=>{const t=num(c.main)+num(c.fsed)+num(c.north);return `<tr class="${c.on?'':'off'}"><td><input type="checkbox" data-con="${i}" ${c.on?'checked':''}></td><td><input type="text" data-cf="${i}" data-f="name" value="${esc(c.name)}" style="width:130px"></td><td><input type="text" data-cf="${i}" data-f="role" value="${esc(c.role)}" style="width:170px"></td>
   <td class="n"><input type="number" data-cf="${i}" data-f="main" value="${num(c.main)}"></td><td class="n"><input type="number" data-cf="${i}" data-f="fsed" value="${num(c.fsed)}"></td><td><select data-cf="${i}" data-f="fsedSite">${copt(c.fsedSite,['B','K'])}</select></td>
   <td class="n"><input type="number" data-cf="${i}" data-f="north" value="${num(c.north)}"></td><td><select data-cf="${i}" data-f="northSite">${copt(c.northSite,['BV','SH','CE','CM'])}</select></td>
-  <td class="n">${f0(t)}</td><td class="n">${f2(t/F)}</td><td class="note" style="margin:0">${Object.entries(pl).filter(e=>e[1]>0.05).map(([k,v])=>esc(m.site[k].s.name)+' '+f0(v)).join(', ')}</td>
+  <td class="n">${f0(t)}</td><td class="n">${f2(t/F)}</td><td class="note" style="margin:0">${Object.entries(pl).filter(e=>e[1]>0.05).map(([k,v])=>esc(m.site[k].s.name)+' '+f0(v)).join(', ')}</td><td class="n">${out>0.05?f0(out):''}</td>
   <td><span id="cv${i}"></span> <label class="lnk" style="color:var(--blue);text-decoration:underline;cursor:pointer">Add CV<input type="file" data-cv="${i}" accept=".pdf,.doc,.docx" hidden></label></td><td><button class="lnk" data-cdel="${i}">Remove</button></td></tr>`}).join('')}
-  <tr class="tot"><td></td><td>Counted candidates</td><td></td><td class="n">${f0(ct.m)}</td><td class="n">${f0(ct.f)}</td><td></td><td class="n">${f0(ct.n)}</td><td></td><td class="n">${f0(ct.m+ct.f+ct.n)}</td><td class="n">${f2((ct.m+ct.f+ct.n)/F)}</td><td colspan="3"></td></tr>
+  <tr class="tot"><td></td><td>Counted candidates</td><td colspan="6"></td><td class="n">${f0(ct.in+ct.out)}</td><td class="n">${f2((ct.in+ct.out)/F)}</td><td>${f0(ct.in)} at selected sites</td><td class="n">${f0(ct.out)}</td><td colspan="2"></td></tr>
   </tbody></table></div><div class="row"><button class="sec" id="addc">Add a candidate</button></div></section>`;
 
-  // data
   const checks=D.phys.filter(p=>p.note);
   h+=`<section id="s-data"><h2>Data and sources</h2>
-  <div class="row"><button id="dl">Download updated data file</button><button class="sec" id="reset2">Reset to the published numbers</button><button class="sec" onclick="window.print()">Print</button></div>
-  <div class="note">Changes you make are saved in this browser only. To publish them for everyone with the link, download the updated data file and replace data.enc in the GitHub repository tampaERdoc/ed-staffing. The file is encrypted with the site password.</div>
+  <div class="row"><button id="dl">Download updated data file</button><button class="sec" id="reset2">Reset to default numbers</button><button class="sec" onclick="window.print()">Print</button></div>
+  <div class="note">The default numbers are the published file. Anyone with the link can change numbers to test scenarios. Their changes stay in their own browser, and Reset to default numbers brings back the published file. To change the defaults for everyone, download the updated data file and replace data.enc in the GitHub repository tampaERdoc/ed-staffing.</div>
   <h3>Sources</h3><ul class="cl">${D.meta.sources.map(s=>`<li>${esc(s)}</li>`).join('')}</ul>
   <h3>How the numbers are built</h3><ul class="cl">
   <li>Scheduled hours are the Shift Admin scheduled hours for ${esc(D.meta.month)} for each physician group, multiplied by ${f2(D.meta.norm)} to bring a 31 day month to an average month.</li>
-  <li>Contracted hours are Shift Admin committed hours a month. Where a USF physician has none in Shift Admin, the July 2026 monthly figure on the FACULTY DATA sheet is used and the source column says so.</li>
-  <li>Shift Admin does not show contract hours for Brooksville, Spring Hill or the two Crystal River sites with this login. North physicians are listed with their October scheduled hours and no contract hours, so North open hours equal North scheduled hours until contract hours are entered.</li>
+  <li>Contracted hours are Shift Admin committed hours a month, with corrections entered by Jason on ${esc(D.meta.built)}. Where a USF physician has none in Shift Admin, the July 2026 monthly figure on the FACULTY DATA sheet is used.</li>
+  <li>Shift Admin does not show contract hours for Brooksville, Spring Hill or the two Crystal River sites with this login, so North open hours equal North scheduled hours until contract hours are entered.</li>
   <li>APP groups and the CDU group are not included. This site covers physician hours.</li>
   <li>Shift types are matched to contract rates as follows. Main Pod day shifts to Main Day, Pod 2 E to Main Midday, Pivot D and Pivot 2 to Pivot Day, Pod night shifts to Main Night, Pivot N to Pivot Night. Brandon 7A and 1P starts to Brandon Day and 7P to 7A to Brandon Night. AM and MID shifts at other sites to Day and PM shifts to Night.</li></ul>
-  <h3>Entries to check</h3><ul class="cl">${checks.map(p=>`<li><b>${esc(p.name)}</b>. ${esc(p.note)}</li>`).join('')}</ul></section>`;
-  $('app').innerHTML=h; bind(); loadCVs(); window.scrollTo(0,y);
+  ${checks.length?`<h3>Entries to check</h3><ul class="cl">${checks.map(p=>`<li><b>${esc(p.name)}</b>. ${esc(p.note)}</li>`).join('')}</ul>`:''}</section>`;
+  $('app').innerHTML=h; $('navreset').disabled=!dirty(); bind(); loadCVs(); window.scrollTo(0,y);
 }
 
 /* ---------- questions ---------- */
 function answer(){
-  const q=$('q').value; ui.q=q; const reg=$('qreg').value, useAfter=$('qafter').checked; ui.qreg=reg; ui.qafter=useAfter;
+  const q=$('q').value; ui.q=q; const useAfter=$('qafter').checked; ui.qafter=useAfter;
   const m=model(),F=D.meta.fteHours, t=q.toLowerCase().replace(/,/g,'');
   let hrs=null, dollars=null, mm;
   if((mm=t.match(/\$\s*(\d+(?:\.\d+)?)\s*(k)?/))||(mm=t.match(/(\d+(?:\.\d+)?)\s*(k)?\s*(?:dollars|usd)/))||(mm=t.match(/(?:by|of)\s+(\d{4,7})\b()/))) dollars=parseFloat(mm[1])*(mm[2]?1000:1);
@@ -247,15 +265,15 @@ function answer(){
   else if((mm=t2.match(/(\d?\.\d+|[01](?:\.0+)?)\s*(?:c?fte|clinical|time)?/))&&parseFloat(mm[1])>0&&parseFloat(mm[1])<=1.5) hrs=parseFloat(mm[1])*F;
   if(hrs==null&&dollars!=null) hrs=F;
   if(hrs==null){ ui.ans=`<div class="ans"><p>I could not find a clinical FTE, a number of hours or a dollar amount in that question. Try "0.5 clinical" or "increase salary by $15,000 for a 1.0 hire".</p></div>`; $('ans').innerHTML=ui.ans; return }
-  const inReg=s=>reg==='all'||(reg==='adult'?['M','B','K'].includes(s.id):s.region===reg);
+  const inReg=s=>inSel(s.id);
   let B=[]; for(const s of D.sites) if(inReg(s)) for(const x of shiftTypes(m,s.id)){const cap=Math.max(0,useAfter?x.after:x.open); B.push({site:s.name,sid:s.id,label:x.r.label,base:x.r.base,th:x.r.th,cap,h:0})}
   const capTot=B.reduce((a,b)=>a+b.cap,0);
   let out=`<div class="ans">`;
-  if(capTot<=0){ out+=`<p>There are no open hours in the sites selected${useAfter?' after the counted candidates':''}. Widen the site limit, clear the candidates box, or raise scheduled hours.</p></div>`; ui.ans=out; $('ans').innerHTML=out; return }
+  if(capTot<=0){ out+=`<p>There are no open hours at the ticked sites${useAfter?' after the counted candidates':''}. Tick more sites at the top, clear the candidates box, or raise scheduled hours.</p></div>`; ui.ans=out; $('ans').innerHTML=out; return }
   const place=Math.min(hrs,capTot); B.forEach(b=>b.h=place*b.cap/capTot);
   const base=()=>B.reduce((a,b)=>a+b.h*12*b.base,0), th=()=>B.reduce((a,b)=>a+b.h*12*b.th,0);
   const tbl=()=>`<div class="wrap" style="max-height:none"><table><thead><tr><th>Site</th><th>Shift type</th><th class="n">Open hr/mo</th><th class="n">Hours placed a month</th><th class="n">Base rate</th><th class="n">Annual base</th><th class="n">TeamHealth rate</th><th class="n">Annual spread</th></tr></thead><tbody>${B.filter(b=>b.h>0.05||b.cap>0.5).map(b=>`<tr><td>${esc(b.site)}</td><td>${esc(b.label)}</td><td class="n">${f0(b.cap)}</td><td class="n">${f1(b.h)}</td><td class="n">${usd(b.base)}</td><td class="n">${usd(b.h*12*b.base)}</td><td class="n">${usd(b.th)}</td><td class="n">${usd(b.h*12*(b.th-b.base))}</td></tr>`).join('')}<tr class="tot"><td>Total</td><td></td><td class="n">${f0(capTot)}</td><td class="n">${f1(B.reduce((a,b)=>a+b.h,0))}</td><td class="n">${usd(base()/(place*12||1))}</td><td class="n">${usd(base())}</td><td class="n">${usd(th()/(place*12||1))}</td><td class="n">${usd(th()-base())}</td></tr></tbody></table></div>`;
-  out+=`<p><b>${f2(hrs/F)} clinical FTE is ${f0(hrs)} hours a month (${f0(hrs*12)} a year).</b> The sites selected have ${f0(capTot)} open hours a month${useAfter?' after the counted candidates':''}.${hrs>capTot+0.5?` That is ${f0(hrs-capTot)} hours a month short, so only ${f0(capTot)} hours are placed below.`:''}</p>
+  out+=`<p><b>${f2(hrs/F)} clinical FTE is ${f0(hrs)} hours a month (${f0(hrs*12)} a year).</b> The ticked sites have ${f0(capTot)} open hours a month${useAfter?' after the counted candidates':''}.${hrs>capTot+0.5?` That is ${f0(hrs-capTot)} hours a month short, so only ${f0(capTot)} hours are placed below.`:''}</p>
   <p>Placement in proportion to open hours by site and shift type.</p>${tbl()}
   <p>Clinical base at these site and shift rates is ${usd(base())} a year, a mixed rate of ${usd(base()/(place*12))} an hour. This is the hourly build only. It does not add the $70,000 UCS academic base, incentive or benefits.</p>`;
   if(dollars!=null){
@@ -283,7 +301,6 @@ async function loadCVs(){try{for(let i=0;i<D.cands.length;i++){const v=await cvG
 function bind(){
   const app=$('app'); const on=(sel,ev,fn)=>app.querySelectorAll(sel).forEach(e=>e.addEventListener(ev,fn));
   const rr=()=>{save();render()};
-  const resetAll=()=>{D=JSON.parse(JSON.stringify(BASE));localStorage.removeItem(LS);render()};
   if($('reset1'))$('reset1').onclick=resetAll; $('reset2').onclick=resetAll;
   $('strict').onchange=e=>{ui.strict=!e.target.checked;render()};
   on('[data-tog]','click',e=>{const k=e.target.dataset.tog;ui.open[k]=!ui.open[k];render()});
@@ -300,10 +317,14 @@ function bind(){
   on('[data-cdel]','click',e=>{D.cands.splice(+e.target.dataset.cdel,1);rr()});
   on('[data-cv]','change',async e=>{const f=e.target.files[0];if(f){await cvPut(D.cands[+e.target.dataset.cv].name,f);render()}});
   $('addc').onclick=()=>{D.cands.push({name:'New candidate',fsed:0,main:0,north:0,role:'',on:true,fsedSite:'auto',northSite:'auto'});rr()};
-  $('addp').onclick=()=>{D.phys.unshift({name:'New physician',emp:'USF EM',src:'Entered on this site',alloc:{M:0},sa:{},sheet:null,oct:{},on:true,note:'',added:true});ui.q2='';ui.emp='all';ui.site='all';rr()};
+  $('addp').onclick=()=>{D.phys.unshift({name:'New physician',emp:'USF EM',src:'Entered on this site',alloc:{M:0},sa:{},sheet:null,oct:{},on:true,note:'',added:true});ui.q2='';ui.emp='all';rr()};
   $('psearch').oninput=e=>{ui.q2=e.target.value;const pos=e.target.selectionStart;render();const n=$('psearch');n.focus();n.setSelectionRange(pos,pos)};
-  $('pemp').onchange=e=>{ui.emp=e.target.value;render()}; $('psite').onchange=e=>{ui.site=e.target.value;render()};
-  $('ask').onclick=answer; if(ui.qreg)$('qreg').value=ui.qreg;
+  $('pemp').onchange=e=>{ui.emp=e.target.value;render()}; 
+  $('ask').onclick=answer;
+  on('[data-preset]','click',e=>setSel(PRESETS[+e.target.dataset.preset][1]));
+  on('[data-sel]','change',e=>{const k=e.target.dataset.sel;setSel(e.target.checked?[...ui.sel,k]:ui.sel.filter(x=>x!==k))});
+  on('[data-apc]','change',e=>{D.sites.find(s=>s.id===e.target.dataset.apc).apc=num(e.target.value);rr()});
+  on('[data-eph]','change',e=>{D.sites.find(s=>s.id===e.target.dataset.eph).eph=num(e.target.value);rr()});
   $('q').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();answer()}});
   $('dl').onclick=async()=>{const blob=await encryptObj(D);const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(blob)],{type:'application/json'}));a.download='data.enc';a.click()};
 }
