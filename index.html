@@ -28,7 +28,17 @@ h3{font-size:13.5px;margin:14px 0 6px}
 .kpi .v{font-size:23px;font-weight:650;font-variant-numeric:tabular-nums}
 .kpi .l{font-size:12px;color:var(--mut)}
 .kpi .s{font-size:12px;color:var(--mut);margin-top:2px}
-.kpi.gap{background:var(--soft);border-color:#b9d3c8}
+.kpi.gap{background:#fff;border-color:#9cc3b2;box-shadow:inset 0 0 0 1px #9cc3b2}
+.grp{border-radius:8px;padding:10px 14px 12px;margin:12px 0;border:1px solid var(--line)}
+.grp h3{margin:0 0 2px;font-size:14px}
+.grp .gsub{font-size:12px;color:var(--mut);margin-bottom:6px}
+.grp .kpis{margin-top:6px}
+.grp.sub{margin:10px 0 0 18px;padding:8px 12px 10px}
+.grp.sub h3{font-size:13px}
+.g-all{background:#eef1f4;border-color:#cfd7de}
+.g-south{background:#e6f2ec;border-color:#b9d8c8}.g-south.sub{background:#f2f8f5}
+.g-peds{background:#f8f1dd;border-color:#e4d4a3}
+.g-north{background:#e7eef8;border-color:#bccce4}.g-north.sub{background:#f3f6fb}
 .wrap{overflow:auto;max-height:70vh;border:1px solid var(--line);border-radius:6px}
 table{border-collapse:collapse;width:100%;font-size:13px}
 th,td{padding:5px 8px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
@@ -166,6 +176,21 @@ function render(){
   const fte=h=>f2(h/F)+' cFTE';
   const selSites=D.sites.filter(s=>inSel(s.id));
   const where=reg=>{const l=D.sites.filter(s=>inSel(s.id)&&(!reg||s.region===reg)).map(s=>m.site[s.id]).filter(x=>Math.abs(x.open)>=0.5).sort((a,b)=>b.open-a.open);return l.length?l.map(x=>`${esc(x.s.name.replace('TGH ',''))} ${x.open>0?f0(x.open):'('+f0(-x.open)+' over)'}`).join('<br>'):''};
+  const G=(ids)=>{const o={sched:0,con:0,unc:0,open:0,cand:0,after:0,n:0,ids:ids.filter(inSel)};for(const k of o.ids){o.n++;for(const q of ['sched','con','unc','open','cand','after'])o[q]+=m.site[k][q]}return o};
+  const nm=k=>esc(m.site[k].s.name.replace('TGH ',''));
+  const whereIds=ids=>{const l=ids.map(k=>m.site[k]).filter(x=>Math.abs(x.open)>=0.5).sort((a,b)=>b.open-a.open);return l.map(x=>`${nm(x.s.id)} ${x.open>0?f0(x.open):'('+f0(-x.open)+' over)'}`).join('<br>')};
+  const groups=[
+    {t:'Total across all sites',ids:D.sites.map(s=>s.id),c:'g-all'},
+    {t:'Total across South sites',sub:'Main adult, Brandon, Kennedy',ids:['M','B','K'],c:'g-south',kids:[{t:'Main',sub:'TGH Main adult ED',ids:['M']},{t:'FSEDs',sub:'Brandon Healthplex, Kennedy',ids:['B','K']}]},
+    {t:'Pediatric ED',sub:'TGH Main pediatric ED',ids:['P'],c:'g-peds'},
+    {t:'Total across North sites',sub:'Brooksville, Spring Hill, Crystal River Medical Center, Crystal River FSED (Emergency Center)',ids:['BV','SH','CM','CE'],c:'g-north',note:'North contract hours are not visible in Shift Admin with this login',kids:[{t:'Brooksville',sub:'TGH Brooksville',ids:['BV']},{t:'Crystal River, Crystal River FSED and Spring Hill',sub:'Crystal River Medical Center, Crystal River FSED (Emergency Center), TGH Spring Hill',ids:['CM','CE','SH']}]}];
+  const kp=(o,note)=>{const w=whereIds(o.ids);return `<div class="kpis">${kpi(f0(o.sched),'Scheduled hours a month')}${kpi(f0(o.con),'Contracted hours a month',note||'')}${kpi(sg(o.open),'Open hours a month',fte(o.open)+(w&&o.ids.length>1?'<div style="margin-top:4px;color:var(--ink)">'+w+'</div>':''))}${kpi(f0(o.cand),'Candidate hours included',fte(o.cand))}${kpi(sg(o.after),'Gap after candidates',fte(o.after),'gap')}${kpi(f0(o.unc),'Hours now worked by physicians with no contract hours on file','October schedule')}</div>`};
+  const gblock=g=>{const o=G(g.ids); if(!o.n) return ''; const kids=(g.kids||[]).map(k=>({...k,o:G(k.ids)})).filter(k=>k.o.n);
+    const showKids=kids.length>1||(kids.length===1&&kids[0].o.n<o.n);
+    const subline=g.ids===undefined?'':(o.n<g.ids.length?'Selected: '+o.ids.map(nm).join(', '):(g.sub||''));
+    const title=(g.c==='g-all'&&o.n<g.ids.length)?'Total across selected sites':g.t;
+    return `<div class="grp ${g.c}"><h3>${esc(title)}</h3>${subline?`<div class="gsub">${subline}</div>`:''}${kp(o,g.note)}
+      ${showKids?kids.map(k=>`<div class="grp sub ${g.c}"><h3>${esc(k.t)}</h3><div class="gsub">${k.o.n<k.ids.length?'Selected: '+k.o.ids.map(nm).join(', '):esc(k.sub)}</div>${kp(k.o,g.note)}</div>`).join(''):''}</div>`};
   const block=(o,title,extra,reg)=>`<h3>${title}</h3><div class="kpis">${kpi(f0(o.sched),'Scheduled hours a month')}${kpi(f0(o.con),'Contracted hours a month',extra||'')}${kpi(sg(o.open),'Open hours a month',fte(o.open)+(where(reg)?'<div style="margin-top:4px;color:var(--ink)">'+where(reg)+'</div>':''))}${kpi(f0(o.cand),'Candidate hours included',fte(o.cand))}${kpi(sg(o.after),'Gap after candidates',fte(o.after),'gap')}${kpi(f0(o.unc),'Hours now worked by physicians with no contract hours on file','October schedule')}</div>`;
   const preset=PRESETS.map(([l,a],i)=>{const want=(a||D.sites.map(s=>s.id)).slice().sort().join(),now=ui.sel.slice().sort().join();return `<button class="sec ${want===now?'on':''}" data-preset="${i}">${esc(l)}</button>`}).join('');
   const northNote=selSites.some(s=>s.region==='North')?'North contract hours are not visible in Shift Admin with this login':'';
@@ -174,10 +199,7 @@ function render(){
   <div class="note">Open hours are scheduled hours minus contracted hours. A positive number is hours with no contracted physician behind them. Every number on this page uses only the sites ticked below, and changes when you edit scheduled hours, a physician's contracted hours or a candidate's hours.</div>
   <div class="presets">${preset}</div>
   <div class="fbox">${D.sites.map(s=>`<label><input type="checkbox" data-sel="${s.id}" ${inSel(s.id)?'checked':''}> ${esc(s.name)}</label>`).join('')}</div>
-  ${selSites.length?block(T.all,`Total (${selSites.map(s=>esc(s.name)).join(', ')})`,northNote,null):'<div class="note">No sites are ticked.</div>'}
-  ${T.South.n?block(T.South,'South sites (Main adult, Brandon, Kennedy)','','South'):''}
-  ${T.Peds.n?block(T.Peds,'Peds (TGH Main pediatric)','','Peds'):''}
-  ${T.North.n?block(T.North,'North sites (Brooksville, Spring Hill, Crystal River)',northNote,'North'):''}
+  ${selSites.length?groups.map(g=>gblock(g)).join(''):'<div class="note">No sites are ticked.</div>'}
   <div class="row"><label><input type="checkbox" id="strict" ${ui.strict?'':'checked'}> Count physicians with no contract hours on file at their October scheduled hours</label></div>
   </section>`;
 
