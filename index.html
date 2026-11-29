@@ -81,6 +81,7 @@ ul.cl{margin:6px 0;padding-left:18px}ul.cl li{margin:3px 0}
 .runs{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(440px,100%),1fr));gap:14px;margin-top:10px}.run{border:1px solid var(--line);border-radius:8px;padding:10px 12px;background:#fff}.run h4{margin:0 0 4px;font-size:14px}.run svg{width:100%;height:auto;display:block}
 #finbox[hidden]{display:none!important}
 a.cvl{color:var(--blue);text-decoration:underline;cursor:pointer}
+#cvmodal{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:1000;display:flex;align-items:center;justify-content:center}#cvmodal[hidden]{display:none}.cvbox{background:#fff;width:min(1000px,96vw);height:92vh;border-radius:8px;display:flex;flex-direction:column;overflow:hidden}.cvbar{display:flex;gap:10px;align-items:center;padding:8px 12px;border-bottom:1px solid var(--line)}#cvf{flex:1;overflow:auto;background:#525659;padding:12px;display:flex;flex-direction:column;align-items:center;gap:12px}#cvf canvas{background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.4);max-width:100%}.btnl{color:var(--blue);text-decoration:underline;cursor:pointer;font-size:14px}
 </style>
 </head>
 <body>
@@ -675,7 +676,14 @@ function idb(){return new Promise((res,rej)=>{const r=indexedDB.open('edstaffing
 async function cvPut(name,file){const db=await idb();return new Promise(res=>{const tx=db.transaction('cv','readwrite');tx.objectStore('cv').put({name:file.name,type:file.type,blob:file},name);tx.oncomplete=res})}
 async function cvGet(name){const db=await idb();return new Promise(res=>{const r=db.transaction('cv').objectStore('cv').get(name);r.onsuccess=()=>res(r.result);r.onerror=()=>res(null)})}
 const cvLink=(k,label)=>(D.cvs||{})[k]?`<a href="#" class="cvl" data-cvk="${esc(k)}" title="Open CV">${esc(label)}</a>`:esc(label===k?label:'');
-async function openCV(k){const c=(D.cvs||{})[k];if(!c)return;const w=window.open('','_blank');try{if(w)w.document.body.innerHTML='<p style="font:14px sans-serif;padding:20px">Opening CV...</p>';const ct=await fetch('cv/'+c.f+'.bin',{cache:'no-store'}).then(r=>r.arrayBuffer());const key=await crypto.subtle.importKey('raw',unb64(c.k),'AES-GCM',false,['decrypt']);const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:unb64(c.iv)},key,ct);const u=URL.createObjectURL(new Blob([pt],{type:'application/pdf'}));if(w)w.location.href=u;else location.href=u}catch(e){if(w)w.close();alert('That CV could not be opened.')}}
+async function openCV(k){const c=(D.cvs||{})[k];if(!c)return;let m=$('cvmodal');if(!m){m=document.createElement('div');m.id='cvmodal';document.body.appendChild(m)}
+  const nm=k.replace(/^C:/,'');m.innerHTML=`<div class="cvbox"><div class="cvbar"><b>${esc(nm)}</b><span id="cvst" class="muted">Opening CV...</span><span style="flex:1"></span><a id="cvdl" class="btnl" hidden>Download</a><a id="cvtab" class="btnl" target="_blank" rel="noopener" hidden>Open in new tab</a><button class="sec" id="cvx">Close</button></div><div id="cvf"></div></div>`;m.hidden=false;
+  $('cvx').onclick=()=>{m.hidden=true;$('cvf').innerHTML=''};m.onclick=e=>{if(e.target===m)$('cvx').onclick()};
+  try{const ct=await fetch('cv/'+c.f+'.bin',{cache:'no-store'}).then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()});const key=await crypto.subtle.importKey('raw',unb64(c.k),'AES-GCM',false,['decrypt']);const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:unb64(c.iv)},key,ct);
+    const u=URL.createObjectURL(new Blob([pt],{type:'application/pdf'}));const fn=nm.replace(/[^A-Za-z0-9 -]/g,'')+' CV.pdf';const d=$('cvdl');d.href=u;d.download=fn;d.hidden=false;const t=$('cvtab');t.href=u;t.hidden=false;
+    const pj=await import('./lib/pdf.min.mjs');pj.GlobalWorkerOptions.workerSrc='lib/pdf.worker.min.mjs';const doc=await pj.getDocument({data:new Uint8Array(pt)}).promise;const box=$('cvf'),wd=Math.min(box.clientWidth-24,900);$('cvst').textContent=doc.numPages+(doc.numPages===1?' page':' pages');
+    for(let n=1;n<=doc.numPages;n++){if(m.hidden)break;const pg=await doc.getPage(n);const v0=pg.getViewport({scale:1}),sc=wd/v0.width,dpr=window.devicePixelRatio||1,v=pg.getViewport({scale:sc*dpr});const cv=document.createElement('canvas');cv.width=v.width;cv.height=v.height;cv.style.width=(v.width/dpr)+'px';box.appendChild(cv);await pg.render({canvasContext:cv.getContext('2d'),viewport:v}).promise}}
+  catch(e){$('cvst').textContent='That CV could not be opened.'}}
 async function loadCVs(){try{for(let i=0;i<D.cands.length;i++){const v=await cvGet(D.cands[i].name);const el=$('cv'+i);if(v&&el){const a=document.createElement('a');a.href=URL.createObjectURL(v.blob);a.target='_blank';a.textContent=v.name;a.download=v.name;el.appendChild(a)}}}catch(e){}}
 
 /* ---------- events ---------- */
