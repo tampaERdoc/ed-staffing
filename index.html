@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
-<title>TGH ED Staffing Hours</title>
+<title>TGH ED Staffing Rates and Hours</title>
 <style>
 :root{--ink:#16242f;--mut:#5d6b76;--line:#d9e0e5;--bg:#f4f6f7;--card:#fff;--green:#006747;--gold:#9a7b1c;--red:#a8322a;--blue:#1f4e79;--soft:#eef4f1}
 *{box-sizing:border-box}
@@ -28,6 +28,7 @@ h3{font-size:13.5px;margin:14px 0 6px}
 .kpi .v{font-size:23px;font-weight:650;font-variant-numeric:tabular-nums}
 .kpi .l{font-size:12px;color:var(--mut)}
 .kpi .s{font-size:12px;color:var(--mut);margin-top:2px}
+.dmy{display:flex;flex-direction:column;font-size:12px;color:var(--mut);margin-top:4px;line-height:1.35}.dmy b{color:var(--ink);font-weight:600}
 .kpi.gap{background:#fff;border-color:#9cc3b2;box-shadow:inset 0 0 0 1px #9cc3b2}
 .grp{border-radius:8px;padding:10px 14px 12px;margin:12px 0;border:1px solid var(--line)}
 .grp h3{margin:0 0 2px;font-size:14px}
@@ -74,14 +75,14 @@ ul.cl{margin:6px 0;padding-left:18px}ul.cl li{margin:3px 0}
 </head>
 <body>
 <div id="gate"><div class="box">
-  <h1 style="margin:0;font-size:19px">TGH ED Staffing Hours</h1>
+  <h1 style="margin:0;font-size:19px">TGH ED Staffing Rates and Hours</h1>
   <div class="note">USF Emergency Medicine and TGH Emergency Services Institute. Enter the password to open.</div>
   <input type="password" id="pw" placeholder="Password" autocomplete="current-password">
   <button id="go">Open</button>
   <div id="pwmsg" class="neg" style="margin-top:8px"></div>
 </div></div>
-<header><h1>TGH ED Staffing Hours</h1><div class="sub" id="hsub"></div></header>
-<nav><a href="#s-sum">Hours gap</a><a href="#s-sites">Sites</a><a href="#s-shift">Shift types and rates</a><a href="#s-rev">Cost, revenue and margin</a><a href="#s-ask">Questions</a><a href="#s-phys">Physicians</a><a href="#s-cand">Candidates</a><a href="#s-data">Data and sources</a><span style="flex:1"></span><button class="sec" id="navreset" style="margin:5px 0" hidden>Reset to default numbers</button></nav>
+<header><h1>TGH ED Staffing Rates and Hours</h1><div class="sub" id="hsub"></div></header>
+<nav><a href="#s-sum">Hours gap</a><a href="#s-sites">Sites</a><a href="#s-shift">Shift types and rates</a><a href="#s-rev">Cost, revenue and margin</a><a href="#s-ask">Questions</a><a href="#s-phys">Physicians</a><a href="#s-cand">Candidates</a><a href="#s-app">APPs</a><a href="#s-summ">Summary</a><a href="#s-data">Data and sources</a><span style="flex:1"></span><button class="sec" id="navreset" style="margin:5px 0" hidden>Reset to default numbers</button></nav>
 <main id="app" hidden></main>
 <script>
 "use strict";
@@ -167,11 +168,15 @@ function model(){
   return m;
 }
 function shiftTypes(m,sid){ // hours by contract shift type at a site, with open hours prorated by the site's shift mix
-  const x=m.site[sid],s=x.s,tot=s.shifts.reduce((a,b)=>a+b.oct,0),out={};
-  for(const sh of s.shifts){const o=out[sh.type]||(out[sh.type]={type:sh.type,sid,share:0,names:[]});o.share+=sh.oct/tot;o.names.push(sh.name)}
+  const x=m.site[sid],s=x.s;norm(s);const tot=s.shifts.reduce((a,b)=>a+b.mh,0)||1,out={};
+  for(const sh of s.shifts){const o=out[sh.type]||(out[sh.type]={type:sh.type,sid,share:0,names:[]});o.share+=sh.mh/tot;o.names.push(sh.name)}
   return Object.values(out).map(o=>({...o,sched:x.sched*o.share,open:x.open*o.share,after:x.after*o.share,r:rate(o.type)}));
 }
 
+function norm(s){ if(s.shifts.some(x=>x.mh==null)){const t=s.shifts.reduce((a,b)=>a+b.oct,0)||1; s.shifts.forEach(x=>x.mh=x.oct*s.sched/t);} }
+function setSiteSched(s,v){norm(s);const cur=s.shifts.reduce((a,b)=>a+b.mh,0)||1;s.shifts.forEach(x=>x.mh=x.mh*v/cur);s.sched=v;}
+function setTypeHrs(s,type,v){norm(s);const sh=s.shifts.filter(x=>x.type===type);const cur=sh.reduce((a,b)=>a+b.mh,0);if(cur>0)sh.forEach(x=>x.mh=x.mh*v/cur);else if(sh.length)sh[0].mh=v;s.sched=s.shifts.reduce((a,b)=>a+b.mh,0);}
+const appSites=()=>D.sites.filter(s=>inSel(s.id));
 /* ---------- render ---------- */
 function render(){
   const y=window.scrollY, m=model(), F=D.meta.fteHours, T=m.tot;
@@ -188,7 +193,9 @@ function render(){
     {t:'Total across South sites',sub:'Main adult, Brandon, Kennedy',ids:['M','B','K'],c:'g-south',kids:[{t:'Main',sub:'TGH Main adult ED',ids:['M']},{t:'FSEDs',sub:'Brandon Healthplex, Kennedy',ids:['B','K']}]},
     {t:'Pediatric ED',sub:'TGH Main pediatric ED',ids:['P'],c:'g-peds'},
     {t:'Total across North sites',sub:'Brooksville, Spring Hill, Crystal River Medical Center, Crystal River FSED (Emergency Center)',ids:['BV','SH','CM','CE'],c:'g-north',note:'From 12 month work patterns, not contracts',kids:[{t:'Brooksville',sub:'TGH Brooksville',ids:['BV']},{t:'Crystal River, Crystal River FSED and Spring Hill',sub:'Crystal River Medical Center, Crystal River FSED (Emergency Center), TGH Spring Hill',ids:['CM','CE','SH']}]}];
-  const kp=(o,note)=>{const w=whereIds(o.ids);return `<div class="kpis">${kpi(f0(o.sched),'Scheduled hours a month')}${kpi(f0(o.con),'Contracted hours a month',note||'')}${kpi(sg(o.open),'Open hours a month',fte(o.open)+(w&&o.ids.length>1?'<div style="margin-top:4px;color:var(--ink)">'+w+'</div>':''))}${kpi(f0(o.cand),'Candidate hours included',fte(o.cand))}${kpi(sg(o.after),'Gap after candidates',fte(o.after),'gap')}${kpi(f0(o.unc),'Hours now worked by physicians with no contract hours on file','Aug to Oct average')}</div>`};
+  const dmy=(h,neg)=>{const f=x=>neg?sg(x):f0(x);return `<div class="dmy"><span><b>${f(h*12/365)}</b> a day</span><span><b>${f(h)}</b> a month</span><span><b>${f(h*12)}</b> a year</span></div>`};
+  const kh=(h,l,s,c,neg)=>`<div class="kpi ${c||''}"><div class="v">${neg?sg(h):f0(h)}</div><div class="l">${l}</div>${dmy(h,neg)}${s?`<div class="s">${s}</div>`:''}</div>`;
+  const kp=(o,note)=>{const w=whereIds(o.ids);return `<div class="kpis">${kh(o.sched,'Scheduled hours')}${kh(o.con,'Contracted hours',note||'')}${kh(o.open,'Open hours',fte(o.open)+(w&&o.ids.length>1?'<div style="margin-top:4px;color:var(--ink)">'+w+'</div>':''),'',1)}${kh(o.cand,'Candidate hours included',fte(o.cand))}${kh(o.after,'Gap after candidates',fte(o.after),'gap',1)}${kh(o.unc,'Hours now worked by physicians with no contract hours on file','Aug to Oct average')}</div>`};
   const gblock=g=>{const o=G(g.ids); if(!o.n) return ''; const kids=(g.kids||[]).map(k=>({...k,o:G(k.ids)})).filter(k=>k.o.n);
     const showKids=kids.length>1||(kids.length===1&&kids[0].o.n<o.n);
     const subline=g.ids===undefined?'':(o.n<g.ids.length?'Selected: '+o.ids.map(nm).join(', '):(g.sub||''));
@@ -211,7 +218,7 @@ function render(){
     let r=`<tr class="${(ui.sub||[]).includes(s.id)?'picked':''}"><td><input type="checkbox" data-sub="${s.id}" ${(ui.sub||[]).includes(s.id)?'checked':''} title="Add to subtotal"></td><td><button class="lnk" data-tog="${s.id}">${op?'Hide':'Show'} shifts</button></td><td><b>${esc(s.name)}</b></td><td>${s.region}</td>
     <td class="n"><input type="number" class="w" step="1" data-sched="${s.id}" value="${Math.round(s.sched)}"></td>
     <td class="n">${f0(x.con)}</td><td class="n">${sg(x.open)}</td><td class="n">${f2(x.open/F)}</td><td class="n">${f0(x.cand)}</td><td class="n">${sg(x.after)}</td><td class="n">${f2(x.after/F)}</td><td class="n">${f0(x.unc)}</td></tr>`;
-    if(op){ r+=shiftTypes(m,s.id).map(t=>`<tr class="sub"><td></td><td></td><td colspan="2">${esc(t.r.label)}<div class="note" style="margin:0">${esc(t.names.join(', '))}</div></td><td class="n">${f0(t.sched)}</td><td class="n">${f0(t.sched-t.open)}</td><td class="n">${sg(t.open)}</td><td class="n">${f2(t.open/F)}</td><td class="n">${f0(t.open-t.after)}</td><td class="n">${sg(t.after)}</td><td class="n">TeamHealth rate ${usd(t.r.th)}</td><td class="n">Base ${usd(t.r.base)}</td></tr>`).join('') }
+    if(op){ r+=shiftTypes(m,s.id).map(t=>`<tr class="sub"><td></td><td></td><td colspan="2">${esc(t.r.label)}<div class="note" style="margin:0">${esc(t.names.join(', '))}</div></td><td class="n"><input type="number" class="w" data-tsh="${s.id}|${t.type}" value="${Math.round(t.sched)}"></td><td class="n">${f0(t.sched-t.open)}</td><td class="n">${sg(t.open)}</td><td class="n">${f2(t.open/F)}</td><td class="n">${f0(t.open-t.after)}</td><td class="n">${sg(t.after)}</td><td class="n">TeamHealth rate ${usd(t.r.th)}</td><td class="n">Base ${usd(t.r.base)}</td></tr>`).join('') }
     return r};
   const trow=(l,o)=>`<tr class="tot"><td></td><td></td><td>${l}</td><td></td><td class="n">${f0(o.sched)}</td><td class="n">${f0(o.con)}</td><td class="n">${sg(o.open)}</td><td class="n">${f2(o.open/F)}</td><td class="n">${f0(o.cand)}</td><td class="n">${sg(o.after)}</td><td class="n">${f2(o.after/F)}</td><td class="n">${f0(o.unc)}</td></tr>`;
   const subIds=(ui.sub||[]).filter(inSel);
@@ -225,24 +232,31 @@ function render(){
   const usedRates=D.rates.filter(r=>st[r.id]);
   h+=`<section id="s-shift"><h2>Shift types and contract rates</h2><div class="note">TeamHealth rate is the hourly rate TeamHealth pays USF in the FY27 USF and TeamHealth agreement, Attachment A. Base rate is the physician hourly base from the 1.0 FTE offer model. Spread is the difference, which funds incentive pay. Annual cost is scheduled hours a month times the TeamHealth rate times 12. Rates can be edited.</div>
   <div class="wrap"><table><thead><tr><th>Shift type</th><th class="n">TeamHealth rate per hour</th><th class="n">Physician base rate per hour</th><th class="n">Spread per hour</th><th class="n">Scheduled hr/mo</th><th class="n">Cost a month at TeamHealth rate</th><th class="n">Annual cost at TeamHealth rate</th></tr></thead><tbody>
-  ${usedRates.map(r=>{const o=st[r.id];return `<tr><td>${esc(r.label)}</td><td class="n"><input type="number" data-rate="${r.id}" data-f="th" value="${r.th}"></td><td class="n"><input type="number" data-rate="${r.id}" data-f="base" value="${r.base}"></td><td class="n">${usd(r.th-r.base)}</td><td class="n">${f0(o.sched)}</td><td class="n">${usd(o.sched*r.th)}</td><td class="n">${usd(o.sched*r.th*12)}</td></tr>`}).join('')}
+  ${usedRates.map(r=>{const o=st[r.id];return `<tr><td>${esc(r.label)}</td><td class="n"><input type="number" data-rate="${r.id}" data-f="th" value="${r.th}"></td><td class="n"><input type="number" data-rate="${r.id}" data-f="base" value="${r.base}"></td><td class="n">${usd(r.th-r.base)}</td><td class="n"><input type="number" class="w" data-tt="${r.id}" value="${Math.round(o.sched)}"></td><td class="n">${usd(o.sched*r.th)}</td><td class="n">${usd(o.sched*r.th*12)}</td></tr>`}).join('')}
   <tr class="tot"><td>Total</td><td></td><td></td><td></td><td class="n">${f0(usedRates.reduce((a,r)=>a+st[r.id].sched,0))}</td><td class="n">${usd(usedRates.reduce((a,r)=>a+st[r.id].sched*r.th,0))}</td><td class="n">${usd(usedRates.reduce((a,r)=>a+st[r.id].sched*r.th*12,0))}</td></tr>
   </tbody></table></div></section>`;
 
-  // revenue and cost by site
-  const rv=selSites.map(s=>{const yr=s.sched*12, enc=yr*s.eph, rev=enc*s.apc; let cth=0,cb=0; for(const t of shiftTypes(m,s.id)){cth+=t.sched*12*t.r.th;cb+=t.sched*12*t.r.base} return {s,yr,enc,rev,cth,cb}});
-  const RT=rv.reduce((a,r)=>{a.yr+=r.yr;a.enc+=r.enc;a.rev+=r.rev;a.cth+=r.cth;a.cb+=r.cb;return a},{yr:0,enc:0,rev:0,cth:0,cb:0});
+  // cost, revenue and margin by site
+  const appOf=s=>({hrs:s.app?s.app.hrs:0,rate:s.app?s.app.rate:0});
+  const rv=selSites.map(s=>{const yr=s.sched*12, enc=yr*s.eph, rev=enc*s.apc; let cth=0,cb=0; for(const t of shiftTypes(m,s.id)){cth+=t.sched*12*t.r.th;cb+=t.sched*12*t.r.base} const a=appOf(s); const ayr=a.hrs*12, acost=ayr*a.rate; return {s,yr,enc,rev,cth,cb,ayr,acost,arate:a.rate}});
+  const sumR=f=>rv.filter(f).reduce((a,r)=>{for(const k of ['yr','enc','rev','cth','cb','ayr','acost'])a[k]+=r[k];a.n++;return a},{yr:0,enc:0,rev:0,cth:0,cb:0,ayr:0,acost:0,n:0});
+  const RT=sumR(()=>true);
   const dl=x=>`<span class="${x<0?'neg':'pos'}">${x<0?'('+usd(-x)+')':usd(x)}</span>`;
-  h+=`<section id="s-rev"><h2>Physician cost, revenue and margin by site</h2>
-  <div class="note">All three tables use scheduled physician hours a year at the ticked sites (August to October 2026 average times 12). Scheduled hours, Net APC and encounters per physician hour can be edited.</div>
-  <h3>1. Cost of physician hours</h3>
-  <div class="note">Each site's hours priced by shift type, at the TeamHealth contract rate (what is paid per physician hour under the FY27 agreement) and at the physician base rate. APP cost is not included.</div>
-  <div class="wrap"><table><thead><tr><th>Site</th><th class="n">Scheduled hr/yr</th><th class="n">Cost at TeamHealth contract rate</th><th class="n">Average contract rate per hour</th><th class="n">Cost at physician base rate</th><th class="n">Average base rate per hour</th></tr></thead><tbody>
+  h+=`<section id="s-rev"><h2>Physician and APP cost, revenue and margin by site</h2>
+  <div class="note">All tables use scheduled hours a year at the ticked sites (August to October 2026 average times 12). Scheduled hours (by site or by shift type), rates, APP hours and APP cost per hour, Net APC and encounters per physician hour can all be edited, and every table and the summary update right away.</div>
+  <h3>1. Physician cost</h3>
+  <div class="note">Each site's physician hours priced by shift type, at the TeamHealth contract rate (what is paid per physician hour under the FY27 agreement) and at the physician base rate.</div>
+  <div class="wrap"><table><thead><tr><th>Site</th><th class="n">Physician hr/yr</th><th class="n">Cost at TeamHealth contract rate</th><th class="n">Average contract rate per hour</th><th class="n">Cost at physician base rate</th><th class="n">Average base rate per hour</th></tr></thead><tbody>
   ${rv.map(r=>`<tr><td>${esc(r.s.name)}</td><td class="n">${f0(r.yr)}</td><td class="n">${usd(r.cth)}</td><td class="n">${usd(r.cth/(r.yr||1))}</td><td class="n">${usd(r.cb)}</td><td class="n">${usd(r.cb/(r.yr||1))}</td></tr>`).join('')}
   <tr class="tot"><td>Total</td><td class="n">${f0(RT.yr)}</td><td class="n">${usd(RT.cth)}</td><td class="n">${usd(RT.cth/(RT.yr||1))}</td><td class="n">${usd(RT.cb)}</td><td class="n">${usd(RT.cb/(RT.yr||1))}</td></tr></tbody></table></div>
-  <h3>2. Revenue from physician hours</h3>
+  <h3>2. APP cost</h3>
+  <div class="note">APP hours by site come from the APP section below. APP cost per hour is TeamHealth's MLP and CRNA expense divided by mid-level hours, by site, from the August 2026 report. APP hours are not used in the physician hours gap.</div>
+  <div class="wrap"><table><thead><tr><th>Site</th><th class="n">APP hr/yr</th><th class="n">APP cost per hour</th><th class="n">APP annual cost</th></tr></thead><tbody>
+  ${rv.map(r=>`<tr><td>${esc(r.s.name)}</td><td class="n">${f0(r.ayr)}</td><td class="n">${r.arate?usd(r.arate):'No APPs'}</td><td class="n">${usd(r.acost)}</td></tr>`).join('')}
+  <tr class="tot"><td>Total</td><td class="n">${f0(RT.ayr)}</td><td class="n">${usd(RT.acost/(RT.ayr||1))}</td><td class="n">${usd(RT.acost)}</td></tr></tbody></table></div>
+  <h3>3. Revenue from physician hours</h3>
   <div class="note">Scheduled physician hours times encounters per physician hour times Net APC (net professional fee collections per visit), both from the TeamHealth August 2026 monthly report, October 2025 to August 2026. Encounters per physician hour divides all site encounters by physician hours, so it includes patients seen by APPs.</div>
-  <div class="wrap"><table><thead><tr><th>Site</th><th class="n">Scheduled hr/yr</th><th class="n">Encounters per physician hour</th><th class="n">Projected encounters</th><th class="n">Net APC</th><th class="n">Projected revenue</th><th class="n">Revenue per physician hour</th></tr></thead><tbody>
+  <div class="wrap"><table><thead><tr><th>Site</th><th class="n">Physician hr/yr</th><th class="n">Encounters per physician hour</th><th class="n">Projected encounters</th><th class="n">Net APC</th><th class="n">Projected revenue</th><th class="n">Revenue per physician hour</th></tr></thead><tbody>
   ${rv.map(r=>`<tr><td>${esc(r.s.name)}</td><td class="n">${f0(r.yr)}</td><td class="n"><input type="number" class="w2" step="0.01" data-eph="${r.s.id}" value="${r.s.eph}"></td><td class="n">${f0(r.enc)}</td><td class="n"><input type="number" class="w2" step="0.01" data-apc="${r.s.id}" value="${r.s.apc}"></td><td class="n">${usd(r.rev)}</td><td class="n">${usd(r.rev/(r.yr||1))}</td></tr>`).join('')}
   <tr class="tot"><td>Total</td><td class="n">${f0(RT.yr)}</td><td class="n">${f2(RT.enc/(RT.yr||1))}</td><td class="n">${f0(RT.enc)}</td><td class="n">${usd(RT.rev/(RT.enc||1))}</td><td class="n">${usd(RT.rev)}</td><td class="n">${usd(RT.rev/(RT.yr||1))}</td></tr></tbody></table></div>
   <h3>Revenue check against the TeamHealth August 2026 report</h3>
@@ -253,11 +267,37 @@ function render(){
    const sub=(reg,l)=>{const t=tot(r=>r.s.region===reg||(reg==='South'&&r.s.region==='Peds'));return rows.some(r=>r.s.region===reg)?line(l,t,'tot'):''};
    return rows.filter(r=>r.s.region!=='North').map(r=>line(esc(r.s.name),r)).join('')+sub('South','South and Peds (TeamHealth steady state subtotal)')+rows.filter(r=>r.s.region==='North').map(r=>line(esc(r.s.name),r)).join('')+sub('North','North sites')+line('Total',tot(()=>true),'tot')})()}
   </tbody></table></div>
-  <h3>3. Margin</h3>
-  <div class="note">Projected revenue minus the cost of physician hours. This leaves out APPs, malpractice, billing and TeamHealth overhead and margin, so it is a margin over physician hours only, not a site margin.</div>
-  <div class="wrap"><table><thead><tr><th>Site</th><th class="n">Projected revenue</th><th class="n">Cost at TeamHealth contract rate</th><th class="n">Margin</th><th class="n">Margin per physician hour</th><th class="n">Cost at physician base rate</th><th class="n">Margin at base rate</th><th class="n">Margin per hour at base rate</th></tr></thead><tbody>
-  ${rv.map(r=>`<tr><td>${esc(r.s.name)}</td><td class="n">${usd(r.rev)}</td><td class="n">${usd(r.cth)}</td><td class="n">${dl(r.rev-r.cth)}</td><td class="n">${dl((r.rev-r.cth)/(r.yr||1))}</td><td class="n">${usd(r.cb)}</td><td class="n">${dl(r.rev-r.cb)}</td><td class="n">${dl((r.rev-r.cb)/(r.yr||1))}</td></tr>`).join('')}
-  <tr class="tot"><td>Total</td><td class="n">${usd(RT.rev)}</td><td class="n">${usd(RT.cth)}</td><td class="n">${dl(RT.rev-RT.cth)}</td><td class="n">${dl((RT.rev-RT.cth)/(RT.yr||1))}</td><td class="n">${usd(RT.cb)}</td><td class="n">${dl(RT.rev-RT.cb)}</td><td class="n">${dl((RT.rev-RT.cb)/(RT.yr||1))}</td></tr></tbody></table></div></section>`;
+  <h3>4. Total margin</h3>
+  <div class="note">Projected revenue minus physician cost at the TeamHealth contract rate minus APP cost. This leaves out malpractice, billing and TeamHealth overhead and margin, so it is a contribution margin over clinician staffing, not a site margin.</div>
+  <div class="wrap"><table><thead><tr><th>Site</th><th class="n">Projected revenue</th><th class="n">Physician cost</th><th class="n">Margin after physicians</th><th class="n">APP cost</th><th class="n">Margin after physicians and APPs</th><th class="n">Per physician hour</th></tr></thead><tbody>
+  ${rv.map(r=>`<tr><td>${esc(r.s.name)}</td><td class="n">${usd(r.rev)}</td><td class="n">${usd(r.cth)}</td><td class="n">${dl(r.rev-r.cth)}</td><td class="n">${usd(r.acost)}</td><td class="n">${dl(r.rev-r.cth-r.acost)}</td><td class="n">${dl((r.rev-r.cth-r.acost)/(r.yr||1))}</td></tr>`).join('')}
+  <tr class="tot"><td>Total</td><td class="n">${usd(RT.rev)}</td><td class="n">${usd(RT.cth)}</td><td class="n">${dl(RT.rev-RT.cth)}</td><td class="n">${usd(RT.acost)}</td><td class="n">${dl(RT.rev-RT.cth-RT.acost)}</td><td class="n">${dl((RT.rev-RT.cth-RT.acost)/(RT.yr||1))}</td></tr></tbody></table></div></section>`;
+  // summary
+  const SO=sumR(r=>r.s.region==='South'),PE=sumR(r=>r.s.region==='Peds'),NO=sumR(r=>r.s.region==='North');
+  const hrsTxt=y=>`${f0(y/365)} a day, ${f0(y/12)} a month, ${f0(y)} a year`;
+  const rt=(c,y)=>y?usd(c/y)+' an hour':'None';
+  const srows=[];
+  const add=(n,l,v,hh)=>srows.push(`<tr><td class="n">${n}</td><td>${l}</td><td class="n">${v}</td><td>${hh||''}</td></tr>`);
+  const has=o=>o.n>0;
+  if(has(SO))add('1','South sites (Main adult, Brandon, Kennedy), average physician rate',rt(SO.cth,SO.yr),hrsTxt(SO.yr));
+  if(has(NO))add('2','North sites, average physician rate',rt(NO.cth,NO.yr),hrsTxt(NO.yr));
+  if(has(PE))add('2a','Pediatric ED, average physician rate',rt(PE.cth,PE.yr),hrsTxt(PE.yr));
+  add('3','All selected sites, average physician rate',rt(RT.cth,RT.yr),hrsTxt(RT.yr));
+  if(has(SO))add('4','South sites, physician cost at average rate',usd(SO.cth)+' a year',hrsTxt(SO.yr));
+  if(has(NO))add('5','North sites, physician cost at average rate',usd(NO.cth)+' a year',hrsTxt(NO.yr));
+  if(has(PE))add('5a','Pediatric ED, physician cost at average rate',usd(PE.cth)+' a year',hrsTxt(PE.yr));
+  add('6','All selected sites, physician cost at average rate',usd(RT.cth)+' a year',hrsTxt(RT.yr));
+  if(has(SO))add('7','South sites, APP rate',rt(SO.acost,SO.ayr),hrsTxt(SO.ayr));
+  if(has(NO))add('8','North sites, APP rate',rt(NO.acost,NO.ayr),hrsTxt(NO.ayr));
+  if(has(SO))add('9','South sites, APP cost at APP rate',usd(SO.acost)+' a year',hrsTxt(SO.ayr));
+  if(has(NO))add('10','North sites, APP cost at APP rate',usd(NO.acost)+' a year',hrsTxt(NO.ayr));
+  add('11','All selected sites, average APP rate and APP cost',rt(RT.acost,RT.ayr)+', '+usd(RT.acost)+' a year',hrsTxt(RT.ayr));
+  if(has(SO))add('12','South sites contribution margin (physician revenue minus physician staffing minus South APP staffing)',dl(SO.rev-SO.cth-SO.acost)+' a year','Revenue '+usd(SO.rev)+', physicians '+usd(SO.cth)+', APPs '+usd(SO.acost));
+  if(has(NO))add('13','North sites contribution margin (physician revenue minus physician staffing minus North APP staffing)',dl(NO.rev-NO.cth-NO.acost)+' a year','Revenue '+usd(NO.rev)+', physicians '+usd(NO.cth)+', APPs '+usd(NO.acost));
+  if(has(PE))add('13a','Pediatric ED contribution margin (no APPs)',dl(PE.rev-PE.cth-PE.acost)+' a year','Revenue '+usd(PE.rev)+', physicians '+usd(PE.cth));
+  add('14','Total EM physician revenue minus physician staffing minus APP staffing',dl(RT.rev-RT.cth-RT.acost)+' a year','Revenue '+usd(RT.rev)+', physicians '+usd(RT.cth)+', APPs '+usd(RT.acost));
+  const summaryHtml=`<section id="s-summ"><h2>Summary</h2><div class="note">Physician rates are the TeamHealth contract rate averaged over each region's scheduled hours by shift type. APP rates are TeamHealth's APP cost per hour by site, averaged over APP hours. Everything here follows the site tick boxes at the top and changes as soon as hours or rates are edited anywhere on the page. Pediatric ED is shown on its own lines so the regions add up to the total.</div>
+  <div class="wrap" style="max-height:none"><table><thead><tr><th class="n">#</th><th>Item</th><th class="n">Value</th><th>Hours</th></tr></thead><tbody>${srows.join('')}</tbody></table></div></section>`;
 
   h+=`<section id="s-ask"><h2>Questions</h2><div class="note">Type a question about placing a hire. This box works from the numbers on this page and only the sites ticked at the top. It handles two kinds of question. Where can I put the hours for a hire at a given clinical FTE or number of hours. Where should I put the hours to raise base salary by a dollar amount, using the base rate for each site and shift. It is a calculator and not a chat assistant.</div>
   <textarea id="q" placeholder="Examples. If I hire someone at 0.5 clinical where can I put their hours?   If I need to increase the salary by $15,000 for a 1.0 hire where should I put them?">${esc(ui.q)}</textarea>
@@ -291,6 +331,27 @@ function render(){
   </tbody></table></div><div class="row"><button class="sec" id="addc">Add a candidate</button></div></section>`;
 
   const checks=D.phys.filter(p=>p.note);
+  // APPs
+  const aS=appSites().filter(x=>x.id!=='P'); const aSids=aS.map(x=>x.id);
+  const apW=k=>D.apps.filter(p=>p.on).reduce((t,p)=>t+(p.hrs[k]||0),0);
+  const apC=k=>D.appCands.filter(c=>c.on&&c.site===k).reduce((t,c)=>t+num(c.hrs),0);
+  const aT=aS.reduce((t,x)=>{t.h+=x.app.hrs;t.w+=apW(x.id);t.c+=apC(x.id);t.cost+=x.app.hrs*x.app.rate;t.th+=x.app.thHrs*365/335/12;return t},{h:0,w:0,c:0,cost:0,th:0});
+  const shortN=n=>n.replace('TGH ','').replace('Crystal River','CR').replace('Emergency Center','EC').replace('Medical Center','MC').replace('Healthplex','');
+  const apRows=D.apps.map((p,i)=>({p,i})).filter(({p})=>aSids.some(k=>p.hrs[k]));
+  h+=`<section id="s-app"><h2>APPs</h2><div class="note">APP hours and cost by site. These are kept separate from the physician hours gap and are used only in the cost, margin and summary tables. Scheduled APP hours are the Shift Admin average for August to October 2026 (orientation shifts excluded, CDU not included). APP cost per hour is from the TeamHealth August 2026 report. Hours and rates can be edited.</div>
+  <h3>APP hours and cost by site</h3>
+  <div class="wrap"><table><thead><tr><th>Site</th><th class="n">Scheduled APP hr/mo</th><th class="n">Hours by listed APPs</th><th class="n">APP candidate hours</th><th class="n">APP cost per hour</th><th class="n">Cost a month</th><th class="n">Annual cost</th><th class="n">TeamHealth report mid-level hr/mo</th></tr></thead><tbody>
+  ${aS.map(x=>`<tr><td>${esc(x.name)}</td><td class="n"><input type="number" class="w" data-apph="${x.id}" value="${Math.round(x.app.hrs)}"></td><td class="n">${f0(apW(x.id))}</td><td class="n">${f0(apC(x.id))}</td><td class="n"><input type="number" class="w" step="0.01" data-appr="${x.id}" value="${x.app.rate}"></td><td class="n">${usd(x.app.hrs*x.app.rate)}</td><td class="n">${usd(x.app.hrs*x.app.rate*12)}</td><td class="n">${x.app.thHrs?f0(x.app.thHrs*365/335/12):''}</td></tr>`).join('')}
+  <tr class="tot"><td>Total</td><td class="n">${f0(aT.h)}</td><td class="n">${f0(aT.w)}</td><td class="n">${f0(aT.c)}</td><td class="n">${usd(aT.cost/(aT.h||1))}</td><td class="n">${usd(aT.cost)}</td><td class="n">${usd(aT.cost*12)}</td><td class="n">${f0(aT.th)}</td></tr></tbody></table></div>
+  <h3>APP staff</h3><div class="note">Average scheduled hours a month by site, August to October 2026. Clear the Count box to leave someone out of the "Hours by listed APPs" column.</div>
+  <div class="wrap"><table><thead><tr><th>Count</th><th>APP</th><th class="n">Total hr/mo</th><th class="n">cFTE</th>${aS.map(x=>`<th class="n" title="${esc(x.name)}">${esc(shortN(x.name))}</th>`).join('')}</tr></thead><tbody>
+  ${apRows.map(({p,i})=>{const t=aSids.reduce((a,k)=>a+(p.hrs[k]||0),0);return `<tr class="${p.on?'':'off'}"><td><input type="checkbox" data-apon="${i}" ${p.on?'checked':''}></td><td>${esc(p.name)}</td><td class="n">${f0(t)}</td><td class="n">${f2(t/F)}</td>${aSids.map(k=>`<td class="n"><input type="number" data-aph="${i}|${k}" value="${p.hrs[k]?f1(p.hrs[k]).replace(/,/g,''):''}"></td>`).join('')}</tr>`}).join('')}
+  </tbody></table></div>
+  <h3>APP candidates</h3><div class="note">Add APP candidates with their planned hours a month and site. They show in the "APP candidate hours" column above and do not change scheduled APP hours or cost.</div>
+  <div class="wrap" style="max-height:none"><table><thead><tr><th>Count</th><th>Candidate</th><th>Role</th><th>Site</th><th class="n">Hours a month</th><th></th></tr></thead><tbody>
+  ${D.appCands.length?D.appCands.map((c,i)=>`<tr class="${c.on?'':'off'}"><td><input type="checkbox" data-acon="${i}" ${c.on?'checked':''}></td><td><input type="text" data-acf="${i}" data-f="name" value="${esc(c.name)}" style="width:160px"></td><td><input type="text" data-acf="${i}" data-f="role" value="${esc(c.role)}" style="width:160px"></td><td><select data-acf="${i}" data-f="site">${D.sites.filter(x=>x.id!=='P').map(x=>`<option value="${x.id}" ${c.site===x.id?'selected':''}>${esc(x.name)}</option>`).join('')}</select></td><td class="n"><input type="number" data-acf="${i}" data-f="hrs" value="${num(c.hrs)}"></td><td><button class="lnk" data-acdel="${i}">Remove</button></td></tr>`).join(''):'<tr><td colspan="6" class="note">No APP candidates yet.</td></tr>'}
+  </tbody></table></div><div class="row"><button class="sec" id="addac">Add an APP candidate</button></div></section>`;
+  h+=summaryHtml;
   h+=`<section id="s-data"><h2>Data and sources</h2>
   <div class="row"><button id="dl">Download updated data file</button><button class="sec" id="reset2">Reset to default numbers</button><button class="sec" onclick="window.print()">Print</button></div>
   <div class="note">The default numbers are the published file. Anyone with the link can change numbers to test scenarios. Their changes stay in their own browser, and Reset to default numbers brings back the published file. To change the defaults for everyone, download the updated data file and replace data.enc in the GitHub repository tampaERdoc/ed-staffing.</div>
@@ -355,7 +416,17 @@ function bind(){
   if($('reset1'))$('reset1').onclick=resetAll; $('reset2').onclick=resetAll;
   $('strict').onchange=e=>{ui.strict=!e.target.checked;render()};
   on('[data-tog]','click',e=>{const k=e.target.dataset.tog;ui.open[k]=!ui.open[k];render()});
-  on('[data-sched]','change',e=>{D.sites.find(s=>s.id===e.target.dataset.sched).sched=num(e.target.value);rr()});
+  on('[data-sched]','change',e=>{setSiteSched(D.sites.find(s=>s.id===e.target.dataset.sched),Math.max(0,num(e.target.value)));rr()});
+  on('[data-tsh]','change',e=>{const [sid,t]=e.target.dataset.tsh.split('|');setTypeHrs(D.sites.find(s=>s.id===sid),t,Math.max(0,num(e.target.value)));rr()});
+  on('[data-tt]','change',e=>{const t=e.target.dataset.tt,v=Math.max(0,num(e.target.value));const ss=D.sites.filter(s=>inSel(s.id)&&s.shifts.some(x=>x.type===t));const cur=ss.reduce((a,s)=>{norm(s);return a+s.shifts.filter(x=>x.type===t).reduce((p,q)=>p+q.mh,0)},0);ss.forEach(s=>{const c=s.shifts.filter(x=>x.type===t).reduce((p,q)=>p+q.mh,0);setTypeHrs(s,t,cur>0?c*v/cur:v/ss.length)});rr()});
+  on('[data-apph]','change',e=>{D.sites.find(s=>s.id===e.target.dataset.apph).app.hrs=Math.max(0,num(e.target.value));rr()});
+  on('[data-appr]','change',e=>{D.sites.find(s=>s.id===e.target.dataset.appr).app.rate=Math.max(0,num(e.target.value));rr()});
+  on('[data-apon]','change',e=>{D.apps[+e.target.dataset.apon].on=e.target.checked;rr()});
+  on('[data-aph]','change',e=>{const [i,k]=e.target.dataset.aph.split('|');const v=Math.max(0,num(e.target.value));if(v>0)D.apps[+i].hrs[k]=v;else delete D.apps[+i].hrs[k];rr()});
+  on('[data-acf]','change',e=>{const c=D.appCands[+e.target.dataset.acf],f=e.target.dataset.f;c[f]=f==='hrs'?Math.max(0,num(e.target.value)):e.target.value;rr()});
+  on('[data-acon]','change',e=>{D.appCands[+e.target.dataset.acon].on=e.target.checked;rr()});
+  on('[data-acdel]','click',e=>{D.appCands.splice(+e.target.dataset.acdel,1);rr()});
+  if($('addac'))$('addac').onclick=()=>{D.appCands.push({name:'New APP candidate',role:'',site:'M',hrs:0,on:true});rr()};
   on('[data-rate]','change',e=>{rate(e.target.dataset.rate)[e.target.dataset.f]=num(e.target.value);rr()});
   on('[data-pname]','change',e=>{D.phys[+e.target.dataset.pname].name=e.target.value;rr()});
   on('[data-pon]','change',e=>{D.phys[+e.target.dataset.pon].on=e.target.checked;rr()});
