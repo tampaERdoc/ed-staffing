@@ -45,6 +45,7 @@ th,td{padding:5px 8px;border-bottom:1px solid var(--line);text-align:left;white-
 th{background:#f0f3f5;position:sticky;top:0;z-index:2;font-weight:600;font-size:12px}
 td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
 tr.tot td{font-weight:650;background:#f7f9fa}
+tr.picked td{background:#fffbe8}
 tr.sub td{background:#fafbfc;font-size:12.5px;color:#33424d}
 tr.off td{color:#9aa5ad}
 .neg{color:var(--red);font-weight:600}.pos{color:var(--green);font-weight:600}
@@ -93,6 +94,7 @@ async function encryptObj(obj){const iv=crypto.getRandomValues(new Uint8Array(12
 async function decryptWithKey(blob){const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:unb64(blob.iv)},KEY.key,unb64(blob.data));return JSON.parse(dec.decode(pt))}
 let KEY=null,BASE=null,D=null,ui={q:'',emp:'all',open:{},strict:true,ans:'',sel:null,qafter:false};
 const LS='edstaffing.v2.state', LSF='edstaffing.v2.sites';
+const SUBS=[['South sites',['M','B','K']],['Main and Peds',['M','P']],['FSEDs (Brandon, Kennedy)',['B','K']],['South plus Peds',['M','P','B','K']],['North sites',['BV','SH','CE','CM']],['Crystal River, Crystal River FSED and Spring Hill',['CM','CE','SH']],['Crystal River sites',['CM','CE']],['All FSEDs (Brandon, Kennedy, Crystal River FSED)',['B','K','CE']]];
 const PRESETS=[['All sites',null],['Peds EM only',['P']],['TGH Main only',['M']],['Kennedy and BHP',['K','B']],['Main, Kennedy and BHP',['M','K','B']],['All North',['BV','SH','CE','CM']],['Brooksville, Main, Kennedy and BHP',['BV','M','K','B']],['Crystal River and Spring Hill',['CE','CM','SH']]];
 const inSel=k=>ui.sel.includes(k);
 function setSel(a){ui.sel=a||D.sites.map(s=>s.id);try{localStorage.setItem(LSF,JSON.stringify(ui.sel))}catch(e){}render()}
@@ -204,16 +206,18 @@ function render(){
   </section>`;
 
   const srow=(x)=>{const s=x.s,op=ui.open[s.id];
-    let r=`<tr><td><button class="lnk" data-tog="${s.id}">${op?'Hide':'Show'} shifts</button></td><td><b>${esc(s.name)}</b></td><td>${s.region}</td>
+    let r=`<tr class="${(ui.sub||[]).includes(s.id)?'picked':''}"><td><input type="checkbox" data-sub="${s.id}" ${(ui.sub||[]).includes(s.id)?'checked':''} title="Add to subtotal"></td><td><button class="lnk" data-tog="${s.id}">${op?'Hide':'Show'} shifts</button></td><td><b>${esc(s.name)}</b></td><td>${s.region}</td>
     <td class="n"><input type="number" class="w" step="1" data-sched="${s.id}" value="${Math.round(s.sched)}"></td>
     <td class="n">${f0(x.con)}</td><td class="n">${sg(x.open)}</td><td class="n">${f2(x.open/F)}</td><td class="n">${f0(x.cand)}</td><td class="n">${sg(x.after)}</td><td class="n">${f2(x.after/F)}</td><td class="n">${f0(x.unc)}</td></tr>`;
-    if(op){ r+=shiftTypes(m,s.id).map(t=>`<tr class="sub"><td></td><td colspan="2">${esc(t.r.label)}<div class="note" style="margin:0">${esc(t.names.join(', '))}</div></td><td class="n">${f0(t.sched)}</td><td class="n">${f0(t.sched-t.open)}</td><td class="n">${sg(t.open)}</td><td class="n">${f2(t.open/F)}</td><td class="n">${f0(t.open-t.after)}</td><td class="n">${sg(t.after)}</td><td class="n">TeamHealth rate ${usd(t.r.th)}</td><td class="n">Base ${usd(t.r.base)}</td></tr>`).join('') }
+    if(op){ r+=shiftTypes(m,s.id).map(t=>`<tr class="sub"><td></td><td></td><td colspan="2">${esc(t.r.label)}<div class="note" style="margin:0">${esc(t.names.join(', '))}</div></td><td class="n">${f0(t.sched)}</td><td class="n">${f0(t.sched-t.open)}</td><td class="n">${sg(t.open)}</td><td class="n">${f2(t.open/F)}</td><td class="n">${f0(t.open-t.after)}</td><td class="n">${sg(t.after)}</td><td class="n">TeamHealth rate ${usd(t.r.th)}</td><td class="n">Base ${usd(t.r.base)}</td></tr>`).join('') }
     return r};
-  const trow=(l,o)=>`<tr class="tot"><td></td><td>${l}</td><td></td><td class="n">${f0(o.sched)}</td><td class="n">${f0(o.con)}</td><td class="n">${sg(o.open)}</td><td class="n">${f2(o.open/F)}</td><td class="n">${f0(o.cand)}</td><td class="n">${sg(o.after)}</td><td class="n">${f2(o.after/F)}</td><td class="n">${f0(o.unc)}</td></tr>`;
+  const trow=(l,o)=>`<tr class="tot"><td></td><td></td><td>${l}</td><td></td><td class="n">${f0(o.sched)}</td><td class="n">${f0(o.con)}</td><td class="n">${sg(o.open)}</td><td class="n">${f2(o.open/F)}</td><td class="n">${f0(o.cand)}</td><td class="n">${sg(o.after)}</td><td class="n">${f2(o.after/F)}</td><td class="n">${f0(o.unc)}</td></tr>`;
+  const subIds=(ui.sub||[]).filter(inSel);
   const regs=[['South','South total'],['Peds','Peds total'],['North','North total']].filter(([r])=>T[r].n);
-  h+=`<section id="s-sites"><h2>Sites</h2><div class="note">Scheduled hours a month can be changed up or down in the yellow boxes. Show shifts breaks a site into its shift types, with open hours spread in proportion to the site's shift mix.</div>
-  <div class="wrap"><table><thead><tr><th></th><th>Site</th><th>Region</th><th class="n">Scheduled hr/mo</th><th class="n">Contracted hr/mo</th><th class="n">Open hr/mo</th><th class="n">Open cFTE</th><th class="n">Candidate hr/mo</th><th class="n">Gap after candidates</th><th class="n">Gap cFTE</th><th class="n">No contract on file, Oct hr</th></tr></thead><tbody>
-  ${regs.map(([r,l])=>selSites.filter(s=>s.region===r).map(s=>srow(m.site[s.id])).join('')+(regs.length>1&&T[r].n>1?trow(l,T[r]):'')).join('')}${trow('Total',T.all)}</tbody></table></div></section>`;
+  h+=`<section id="s-sites"><h2>Sites</h2><div class="note">Scheduled hours a month can be changed up or down in the yellow boxes. Show shifts breaks a site into its shift types, with open hours spread in proportion to the site's shift mix. To see a subtotal, tick rows in the Sub column or click a button below. This does not change the rest of the page.</div>
+  <div class="presets">${SUBS.map(([l,a],i)=>{const on=a.filter(inSel);const now=subIds.slice().sort().join();return on.length?`<button class="sec ${on.length&&on.slice().sort().join()===now?'on':''}" data-subp="${i}">${esc(l)}</button>`:''}).join('')}${subIds.length?'<button class="sec" data-subp="-1">Clear subtotal</button>':''}</div>
+  <div class="wrap"><table><thead><tr><th title="Tick rows to subtotal them">Sub</th><th></th><th>Site</th><th>Region</th><th class="n">Scheduled hr/mo</th><th class="n">Contracted hr/mo</th><th class="n">Open hr/mo</th><th class="n">Open cFTE</th><th class="n">Candidate hr/mo</th><th class="n">Gap after candidates</th><th class="n">Gap cFTE</th><th class="n">No contract on file, Oct hr</th></tr></thead><tbody>
+  ${regs.map(([r])=>selSites.filter(s=>s.region===r).map(s=>srow(m.site[s.id])).join('')).join('')}${subIds.length?trow('Subtotal of ticked rows ('+subIds.map(nm).join(', ')+')',G(subIds)):''}${trow('Total',T.all)}</tbody></table></div></section>`;
 
   const st={}; for(const s of selSites) for(const t of shiftTypes(m,s.id)){const o=st[t.type]||(st[t.type]={sched:0,open:0,after:0});o.sched+=t.sched;o.open+=t.open;o.after+=t.after}
   const usedRates=D.rates.filter(r=>st[r.id]);
@@ -345,6 +349,8 @@ function bind(){
   $('psearch').oninput=e=>{ui.q2=e.target.value;const pos=e.target.selectionStart;render();const n=$('psearch');n.focus();n.setSelectionRange(pos,pos)};
   $('pemp').onchange=e=>{ui.emp=e.target.value;render()}; 
   $('ask').onclick=answer;
+  on('[data-sub]','change',e=>{const k=e.target.dataset.sub;const cur=ui.sub||[];ui.sub=e.target.checked?[...cur,k]:cur.filter(x=>x!==k);render()});
+  on('[data-subp]','click',e=>{const i=+e.target.dataset.subp;ui.sub=i<0?[]:SUBS[i][1].slice();render()});
   on('[data-preset]','click',e=>setSel(PRESETS[+e.target.dataset.preset][1]));
   on('[data-sel]','change',e=>{const k=e.target.dataset.sel;setSel(e.target.checked?[...ui.sel,k]:ui.sel.filter(x=>x!==k))});
   on('[data-apc]','change',e=>{D.sites.find(s=>s.id===e.target.dataset.apc).apc=num(e.target.value);rr()});
