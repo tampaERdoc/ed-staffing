@@ -1,7 +1,8 @@
-# TGH ED Staffing Planner
+# TGH ED Staffing Hours
 
-Password-protected staffing planner for USF Emergency Medicine and TGH Emergency Services.
+Password protected hours site for USF Emergency Medicine and the TGH Emergency Services Institute.
 
-- index.html is the whole app (no build step).
-- data.enc holds all roster, contract, shift and schedule data, encrypted with AES-256-GCM using a key derived from the site password (PBKDF2, 200,000 iterations). Names and hours are not readable in this repository without the password.
-- To publish edits made in the site, use Data, then Download updated data file, then replace data.enc here.
+- index.html is the whole app. There is no build step.
+- data.enc holds every site, physician, contract, shift, rate and candidate figure, encrypted with AES-256-GCM. The key comes from the site password (PBKDF2, 600,000 iterations). Names and hours cannot be read in this repository without the password.
+- To publish edits made in the site, open Data and sources, choose Download updated data file, then replace data.enc here.
+- v1 holds the October 2026 planner and its data file. It opens with the earlier password.
