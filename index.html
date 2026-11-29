@@ -89,7 +89,7 @@ ul.cl{margin:6px 0;padding-left:18px}ul.cl li{margin:3px 0}
   <div id="pwmsg" class="neg" style="margin-top:8px"></div>
 </div></div>
 <header><h1>TGH ED Staffing Rates and Hours</h1><div class="sub" id="hsub"></div></header>
-<nav><a href="#s-top">Sites and patients</a><a href="#s-sum">Hours gap</a><a href="#s-sites">Sites</a><a href="#s-shift">Shift types and rates</a><a href="#s-rev">Cost, revenue and margin</a><a href="#s-ask">Questions</a><a href="#s-phys">Physicians</a><a href="#s-cand">Candidates</a><a href="#s-app">APPs</a><a href="#s-summ">Summary</a><a href="#s-fy28">FY28 concessions</a><a href="#s-data">Data and sources</a><span style="flex:1"></span><button class="sec" id="navreset" style="margin:5px 0" hidden>Reset to default numbers</button></nav>
+<nav><a href="#s-dir">Directions</a><a href="#s-top">Sites and patients</a><a href="#s-sum">Hours gap</a><a href="#s-sites">Sites</a><a href="#s-shift">Shift types and rates</a><a href="#s-rev">Cost, revenue and margin</a><a href="#s-ask">Questions</a><a href="#s-phys">Physicians</a><a href="#s-cand">Candidates</a><a href="#s-app">APPs</a><a href="#s-summ">Summary</a><a href="#s-fy28">FY28 concessions</a><a href="#s-data">Data and sources</a><span style="flex:1"></span><button class="sec" id="navreset" style="margin:5px 0" hidden>Reset to default numbers</button></nav>
 <main id="app" hidden></main>
 <div id="btgf" hidden></div>
 <script>
@@ -225,6 +225,13 @@ function render(){
   const preset=PRESETS.map(([l,a],i)=>{const want=(a||D.sites.map(s=>s.id)).slice().sort().join(),now=ui.sel.slice().sort().join();return `<button class="sec ${want===now?'on':''}" data-preset="${i}">${esc(l)}</button>`}).join('');
   const northNote=selSites.some(s=>s.region==='North')?'From 12 month work patterns, not contracts':'';
   let h=`${dirty()?`<div class="dirty">You have changed numbers on this page. The changes are kept only in this browser. <button class="lnk" id="reset1">Reset to default numbers</button></div>`:''}
+  <section id="s-dir"><h2>Directions</h2>
+  <p>This Staffing, Rate and Hours model is designed to model a number of important operational and financial events.</p>
+  <p>First, we can monitor for potential scheduling needs across sites while testing the implications of physician and APP candidate hour distributions across different shift types to help inform recruitment.</p>
+  <p>Second, we can look at the current state of estimated revenues, costs and impacts on TGH.</p>
+  <p>Third, we can model how changes in hours at each site, or the rate at each site, affect the offset of the anesthesiology subsidy through the added cost of staffing more facility hours or paying a higher rate across hours.</p>
+  <p>Finally, we can model potential new TeamHealth and TGH contract implications over time by examining the impact of specific cost concessions (the administrative cost concession in the baseline model, the physician rate cost concession for the South sites in FY28, and the APP rate cost concession for the South sites in FY29).</p>
+  <p>It will be easy to add new sites as they come online and to change operational or financial assumptions as they change through automatic updates. The model is interactive on the site, and the default numbers can always be reset.</p></section>
   <section id="s-top"><h2>Sites and patients</h2>
   <div class="note">Tick the sites to include. Every number on the page uses only the ticked sites, except Back to TGH, which always covers Main adult, Pediatric ED, Brandon and Kennedy. Patients are TeamHealth August 2026 report volume (October 2025 to August 2026), annualized. They stay fixed when you change physician hours, so more hours mean fewer patients per physician hour. Patients can be edited (a day, a month or a year).</div>
   <div class="wrap" style="max-height:none"><table><thead><tr><th>Include</th><th>Site</th><th>Region</th><th class="n">Patients a day</th><th class="n">Patients a month</th><th class="n">Patients a year</th><th class="n">Physician hr/mo</th><th class="n">Patients per physician hour</th></tr></thead><tbody>
