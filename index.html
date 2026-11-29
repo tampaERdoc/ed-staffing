@@ -80,6 +80,7 @@ ul.cl{margin:6px 0;padding-left:18px}ul.cl li{margin:3px 0}
 @media print{nav,#gate,button{display:none}section{break-inside:avoid}}
 .runs{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(440px,100%),1fr));gap:14px;margin-top:10px}.run{border:1px solid var(--line);border-radius:8px;padding:10px 12px;background:#fff}.run h4{margin:0 0 4px;font-size:14px}.run svg{width:100%;height:auto;display:block}
 #finbox[hidden]{display:none!important}
+a.cvl{color:var(--blue);text-decoration:underline;cursor:pointer}
 </style>
 </head>
 <body>
@@ -575,7 +576,7 @@ function render(){
   <div class="row"><input type="text" id="psearch" placeholder="Find a physician" value="${esc(ql)}"><select id="pemp">${['all','USF EM','TeamHealth or other','Pediatric EM'].map(e=>`<option value="${e}" ${ui.emp===e?'selected':''}>${e==='all'?'All employers':e}</option>`).join('')}</select><span class="note">${rows.length} shown</span><button class="sec" id="addp">Add a physician</button></div>
   <div class="wrap"><table><thead><tr><th>Count</th><th>Physician</th><th>Employer</th><th class="n">Contracted hr/mo, all sites</th><th class="n">cFTE</th>${sids.map(k=>{const s=m.site[k].s;return `<th class="n" title="${esc(s.name)}">${esc(short(s.name))}</th>`}).join('')}<th class="n">Avg scheduled hr/mo, Aug to Oct</th><th class="n">Hours worked, last 12 months</th><th class="n">FACULTY DATA sheet</th><th>Source</th></tr></thead><tbody>
   ${rows.map(({p,i})=>{const tot=Object.values(p.alloc).reduce((a,b)=>a+b,0),oc=Object.values(p.oct).reduce((a,b)=>a+b,0);
-    return `<tr class="${p.on?'':'off'}"><td><input type="checkbox" data-pon="${i}" ${p.on?'checked':''}></td><td>${p.added?`<input type="text" data-pname="${i}" value="${esc(p.name)}" style="width:150px">`:esc(p.name)} ${p.status?`<span class="tag ${p.status==='PRN'?'prn':'leave'}">${esc(p.status)}</span>`:''}</td><td>${empTag(p.emp)}</td>
+    return `<tr class="${p.on?'':'off'}"><td><input type="checkbox" data-pon="${i}" ${p.on?'checked':''}></td><td>${p.added?`<input type="text" data-pname="${i}" value="${esc(p.name)}" style="width:150px">`:cvLink(p.name,p.name)} ${p.status?`<span class="tag ${p.status==='PRN'?'prn':'leave'}">${esc(p.status)}</span>`:''}</td><td>${empTag(p.emp)}</td>
     <td class="n"><input type="number" data-ptot="${i}" value="${f1(tot).replace(/,/g,'')}"></td><td class="n">${f2(tot/F)}</td>
     ${sids.map(k=>`<td class="n"><input type="number" data-pa="${i}" data-k="${k}" value="${p.alloc[k]?f1(p.alloc[k]).replace(/,/g,''):''}" placeholder="${p.oct[k]?'('+f0(p.oct[k])+')':''}"></td>`).join('')}
     <td class="n">${oc?f0(oc):''}</td><td class="n">${p.yr?f0(p.yr):''}</td><td class="n">${p.sheet==null?'':p.sheet}</td><td class="note" style="margin:0;white-space:normal;min-width:260px">${esc(p.src)}${p.note?'<br>'+esc(p.note):''}</td></tr>`}).join('')}
@@ -589,7 +590,7 @@ function render(){
   <td class="n"><input type="number" data-cf="${i}" data-f="main" value="${num(c.main)}"></td><td class="n"><input type="number" data-cf="${i}" data-f="fsed" value="${num(c.fsed)}"></td><td><select data-cf="${i}" data-f="fsedSite">${copt(c.fsedSite,['B','K'])}</select></td>
   <td class="n"><input type="number" data-cf="${i}" data-f="north" value="${num(c.north)}"></td><td><select data-cf="${i}" data-f="northSite">${copt(c.northSite,['BV','SH','CE','CM'])}</select></td>
   <td class="n">${f0(t)}</td><td class="n">${f2(t/F)}</td><td class="note" style="margin:0">${Object.entries(pl).filter(e=>e[1]>0.05).map(([k,v])=>esc(m.site[k].s.name)+' '+f0(v)).join(', ')}</td><td class="n">${out>0.05?f0(out):''}</td>
-  <td><span id="cv${i}"></span> <label class="lnk" style="color:var(--blue);text-decoration:underline;cursor:pointer">Add CV<input type="file" data-cv="${i}" accept=".pdf,.doc,.docx" hidden></label></td><td><button class="lnk" data-cdel="${i}">Remove</button></td></tr>`}).join('')}
+  <td>${cvLink('C:'+c.name,'View CV')}<span id="cv${i}"></span> <label class="lnk" style="color:var(--blue);text-decoration:underline;cursor:pointer">${(D.cvs||{})['C:'+c.name]?'Replace':'Add CV'}<input type="file" data-cv="${i}" accept=".pdf,.doc,.docx" hidden></label></td><td><button class="lnk" data-cdel="${i}">Remove</button></td></tr>`}).join('')}
   <tr class="tot"><td></td><td>Counted candidates</td><td colspan="6"></td><td class="n">${f0(ct.in+ct.out)}</td><td class="n">${f2((ct.in+ct.out)/F)}</td><td>${f0(ct.in)} at selected sites</td><td class="n">${f0(ct.out)}</td><td colspan="2"></td></tr>
   </tbody></table></div><div class="row"><button class="sec" id="addc">Add a candidate</button></div></section>`;
 
@@ -673,6 +674,8 @@ function answer(){
 function idb(){return new Promise((res,rej)=>{const r=indexedDB.open('edstaffing-cv',1);r.onupgradeneeded=()=>r.result.createObjectStore('cv');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})}
 async function cvPut(name,file){const db=await idb();return new Promise(res=>{const tx=db.transaction('cv','readwrite');tx.objectStore('cv').put({name:file.name,type:file.type,blob:file},name);tx.oncomplete=res})}
 async function cvGet(name){const db=await idb();return new Promise(res=>{const r=db.transaction('cv').objectStore('cv').get(name);r.onsuccess=()=>res(r.result);r.onerror=()=>res(null)})}
+const cvLink=(k,label)=>(D.cvs||{})[k]?`<a href="#" class="cvl" data-cvk="${esc(k)}" title="Open CV">${esc(label)}</a>`:esc(label===k?label:'');
+async function openCV(k){const c=(D.cvs||{})[k];if(!c)return;const w=window.open('','_blank');try{if(w)w.document.body.innerHTML='<p style="font:14px sans-serif;padding:20px">Opening CV...</p>';const ct=await fetch('cv/'+c.f+'.bin',{cache:'no-store'}).then(r=>r.arrayBuffer());const key=await crypto.subtle.importKey('raw',unb64(c.k),'AES-GCM',false,['decrypt']);const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:unb64(c.iv)},key,ct);const u=URL.createObjectURL(new Blob([pt],{type:'application/pdf'}));if(w)w.location.href=u;else location.href=u}catch(e){if(w)w.close();alert('That CV could not be opened.')}}
 async function loadCVs(){try{for(let i=0;i<D.cands.length;i++){const v=await cvGet(D.cands[i].name);const el=$('cv'+i);if(v&&el){const a=document.createElement('a');a.href=URL.createObjectURL(v.blob);a.target='_blank';a.textContent=v.name;a.download=v.name;el.appendChild(a)}}}catch(e){}}
 
 /* ---------- events ---------- */
@@ -703,6 +706,7 @@ function bind(){
   on('[data-con]','change',e=>{D.cands[+e.target.dataset.con].on=e.target.checked;rr()});
   on('[data-cf]','change',e=>{const c=D.cands[+e.target.dataset.cf],f=e.target.dataset.f;c[f]=(f==='main'||f==='fsed'||f==='north')?Math.max(0,num(e.target.value)):e.target.value;rr()});
   on('[data-cdel]','click',e=>{D.cands.splice(+e.target.dataset.cdel,1);rr()});
+  on('[data-cvk]','click',e=>{e.preventDefault();openCV(e.currentTarget.dataset.cvk)});
   on('[data-cv]','change',async e=>{const f=e.target.files[0];if(f){await cvPut(D.cands[+e.target.dataset.cv].name,f);render()}});
   $('addc').onclick=()=>{D.cands.push({name:'New candidate',fsed:0,main:0,north:0,role:'',on:true,fsedSite:'auto',northSite:'auto'});rr()};
   $('addp').onclick=()=>{D.phys.unshift({name:'New physician',emp:'USF EM',src:'Entered on this site',alloc:{M:0},sa:{},sheet:null,oct:{},on:true,note:'',added:true});ui.q2='';ui.emp='all';rr()};
