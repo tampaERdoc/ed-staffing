@@ -88,7 +88,7 @@ ul.cl{margin:6px 0;padding-left:18px}ul.cl li{margin:3px 0}
   <div id="pwmsg" class="neg" style="margin-top:8px"></div>
 </div></div>
 <header><h1>TGH ED Staffing Rates and Hours</h1><div class="sub" id="hsub"></div></header>
-<nav><a href="#s-sum">Hours gap</a><a href="#s-sites">Sites</a><a href="#s-shift">Shift types and rates</a><a href="#s-rev">Cost, revenue and margin</a><a href="#s-ask">Questions</a><a href="#s-phys">Physicians</a><a href="#s-cand">Candidates</a><a href="#s-app">APPs</a><a href="#s-summ">Summary</a><a href="#s-data">Data and sources</a><span style="flex:1"></span><button class="sec" id="navreset" style="margin:5px 0" hidden>Reset to default numbers</button></nav>
+<nav><a href="#s-top">Sites and patients</a><a href="#s-sum">Hours gap</a><a href="#s-sites">Sites</a><a href="#s-shift">Shift types and rates</a><a href="#s-rev">Cost, revenue and margin</a><a href="#s-ask">Questions</a><a href="#s-phys">Physicians</a><a href="#s-cand">Candidates</a><a href="#s-app">APPs</a><a href="#s-summ">Summary</a><a href="#s-data">Data and sources</a><span style="flex:1"></span><button class="sec" id="navreset" style="margin:5px 0" hidden>Reset to default numbers</button></nav>
 <main id="app" hidden></main>
 <div id="btgf" hidden></div>
 <script>
@@ -185,7 +185,7 @@ function norm(s){ if(s.shifts.some(x=>x.mh==null)){const t=s.shifts.reduce((a,b)
 function setSiteSched(s,v){norm(s);const cur=s.shifts.reduce((a,b)=>a+b.mh,0)||1;s.shifts.forEach(x=>x.mh=x.mh*v/cur);s.sched=v;}
 function setTypeHrs(s,type,v){norm(s);const sh=s.shifts.filter(x=>x.type===type);const cur=sh.reduce((a,b)=>a+b.mh,0);if(cur>0)sh.forEach(x=>x.mh=x.mh*v/cur);else if(sh.length)sh[0].mh=v;s.sched=s.shifts.reduce((a,b)=>a+b.mh,0);}
 function btgCalc(X){const mk=X.meta.mk||0.88,b=X.meta.btg||{admin:0,other:0};let rev=0,ph=0,ap=0;
-  for(const s of X.sites.filter(s=>['M','P','B','K'].includes(s.id))){norm(s);const yr=s.sched*12;rev+=yr*s.eph*s.apc;const tot=s.shifts.reduce((a,c)=>a+c.mh,0)||1;
+  for(const s of X.sites.filter(s=>['M','P','B','K'].includes(s.id))){norm(s);rev+=s.pts*s.apc;const tot=s.shifts.reduce((a,c)=>a+c.mh,0)||1;
     for(const sh of s.shifts){const r=X.rates.find(r=>r.id===sh.type);ph+=(sh.mh/tot)*s.sched*12*r.th;} ap+=s.app?s.app.hrs*12*s.app.rate:0;}
   const other=b.other||0,base=ph+ap+other,markup=base/mk-base;return {rev,ph,ap,other,markup,admin:b.admin||0,back:rev-base-markup-(b.admin||0),mk};}
 function btgCalibrate(X){const b=X.meta.btg;if(!b||b.other!=null)return;const c=btgCalc({...X,meta:{...X.meta,btg:{...b,other:0}}});b.other=(c.rev-b.admin-b.target)*c.mk-c.ph-c.ap;}
@@ -219,9 +219,17 @@ function render(){
   const preset=PRESETS.map(([l,a],i)=>{const want=(a||D.sites.map(s=>s.id)).slice().sort().join(),now=ui.sel.slice().sort().join();return `<button class="sec ${want===now?'on':''}" data-preset="${i}">${esc(l)}</button>`}).join('');
   const northNote=selSites.some(s=>s.region==='North')?'From 12 month work patterns, not contracts':'';
   let h=`${dirty()?`<div class="dirty">You have changed numbers on this page. The changes are kept only in this browser. <button class="lnk" id="reset1">Reset to default numbers</button></div>`:''}
+  <section id="s-top"><h2>Sites and patients</h2>
+  <div class="note">Tick the sites to include. Every number on the page uses only the ticked sites, except Back to TGH, which always covers Main adult, Pediatric ED, Brandon and Kennedy. Patients are TeamHealth August 2026 report volume (October 2025 to August 2026), annualized. They stay fixed when you change physician hours, so more hours mean fewer patients per physician hour. Patients can be edited (a day, a month or a year).</div>
+  <div class="wrap" style="max-height:none"><table><thead><tr><th>Include</th><th>Site</th><th>Region</th><th class="n">Patients a day</th><th class="n">Patients a month</th><th class="n">Patients a year</th><th class="n">Physician hr/mo</th><th class="n">Patients per physician hour</th></tr></thead><tbody>
+  ${['South','Peds','North'].map(rg=>{const ss=D.sites.filter(x=>x.region===rg);const rows=ss.map(x=>`<tr class="${inSel(x.id)?'':'off'}"><td><input type="checkbox" data-sel="${x.id}" ${inSel(x.id)?'checked':''}></td><td><b>${esc(x.name)}</b></td><td>${rg==='Peds'?'Pediatric ED':rg}</td><td class="n"><input type="number" class="w" step="0.1" data-pts="${x.id}" data-mul="365" value="${(x.pts/365).toFixed(1)}"></td><td class="n"><input type="number" class="w" data-pts="${x.id}" data-mul="12" value="${Math.round(x.pts/12)}"></td><td class="n"><input type="number" class="w2" data-pts="${x.id}" data-mul="1" value="${Math.round(x.pts)}"></td><td class="n">${f0(x.sched)}</td><td class="n">${f2(x.pts/((x.sched*12)||1))}</td></tr>`).join('');
+    const sel=ss.filter(x=>inSel(x.id)),p=sel.reduce((a,x)=>a+x.pts,0),hh=sel.reduce((a,x)=>a+x.sched,0);
+    const lbl=rg==='South'?'South total (Main adult, Brandon, Kennedy)':rg==='Peds'?'Pediatric ED total':'North total';
+    return rows+(rg==='Peds'?'':`<tr class="tot"><td></td><td colspan="2">${lbl}</td><td class="n">${f1(p/365)}</td><td class="n">${f0(p/12)}</td><td class="n">${f0(p)}</td><td class="n">${f0(hh)}</td><td class="n">${f2(p/((hh*12)||1))}</td></tr>`)}).join('')}
+  ${(()=>{const sel=D.sites.filter(x=>inSel(x.id)),p=sel.reduce((a,x)=>a+x.pts,0),hh=sel.reduce((a,x)=>a+x.sched,0);return `<tr class="tot"><td></td><td colspan="2">All ticked sites</td><td class="n">${f1(p/365)}</td><td class="n">${f0(p/12)}</td><td class="n">${f0(p)}</td><td class="n">${f0(hh)}</td><td class="n">${f2(p/((hh*12)||1))}</td></tr>`})()}
+  </tbody></table></div></section>
   <section id="s-sum"><h2>Hours gap</h2>
-  <div class="note">Open hours are scheduled hours minus contracted hours. A positive number is hours with no contracted physician behind them. Every number on this page uses only the sites ticked below, and changes when you edit scheduled hours, a physician's contracted hours or a candidate's hours.</div>
-  <div class="fbox">${D.sites.map(s=>`<label><input type="checkbox" data-sel="${s.id}" ${inSel(s.id)?'checked':''}> ${esc(s.name)}</label>`).join('')}</div>
+  <div class="note">Open hours are scheduled hours minus contracted hours. A positive number is hours with no contracted physician behind them. Every number on this page uses only the sites ticked in the Sites and patients box, and changes when you edit scheduled hours, a physician's contracted hours or a candidate's hours.</div>
   ${selSites.length?groups.map(g=>gblock(g)).join(''):'<div class="note">No sites are ticked.</div>'}
   <div class="row"><label><input type="checkbox" id="strict" ${ui.strict?'':'checked'}> Count physicians with no contract hours on file at their average scheduled hours, August to October 2026</label></div>
   </section>`;
@@ -250,7 +258,7 @@ function render(){
 
   // cost, revenue and margin by site
   const appOf=s=>({hrs:s.app?s.app.hrs:0,rate:s.app?s.app.rate:0});
-  const rv=selSites.map(s=>{const yr=s.sched*12, enc=yr*s.eph, rev=enc*s.apc; let cth=0,cb=0; for(const t of shiftTypes(m,s.id)){cth+=t.sched*12*t.r.th;cb+=t.sched*12*t.r.base} const a=appOf(s); const ayr=a.hrs*12, acost=ayr*a.rate; return {s,yr,enc,rev,cth,cb,ayr,acost,arate:a.rate}});
+  const rv=selSites.map(s=>{const yr=s.sched*12, enc=s.pts, rev=enc*s.apc; let cth=0,cb=0; for(const t of shiftTypes(m,s.id)){cth+=t.sched*12*t.r.th;cb+=t.sched*12*t.r.base} const a=appOf(s); const ayr=a.hrs*12, acost=ayr*a.rate; return {s,yr,enc,rev,cth,cb,ayr,acost,arate:a.rate}});
   const sumR=f=>rv.filter(f).reduce((a,r)=>{for(const k of ['yr','enc','rev','cth','cb','ayr','acost'])a[k]+=r[k];a.n++;return a},{yr:0,enc:0,rev:0,cth:0,cb:0,ayr:0,acost:0,n:0});
   const RT=sumR(()=>true);
   const dl=x=>`<span class="${x<0?'neg':'pos'}">${x<0?'('+usd(-x)+')':usd(x)}</span>`;
@@ -267,14 +275,14 @@ function render(){
   ${rv.map(r=>`<tr><td>${esc(r.s.name)}</td><td class="n">${f0(r.ayr)}</td><td class="n">${r.arate?usd(r.arate):'No APPs'}</td><td class="n">${usd(r.acost)}</td></tr>`).join('')}
   <tr class="tot"><td>Total</td><td class="n">${f0(RT.ayr)}</td><td class="n">${usd(RT.acost/(RT.ayr||1))}</td><td class="n">${usd(RT.acost)}</td></tr></tbody></table></div>
   <h3>3. Revenue from physician hours</h3>
-  <div class="note">Scheduled physician hours times encounters per physician hour times Net APC (net professional fee collections per visit), both from the TeamHealth August 2026 monthly report, October 2025 to August 2026. Encounters per physician hour divides all site encounters by physician hours, so it includes patients seen by APPs.</div>
-  <div class="wrap"><table><thead><tr><th>Site</th><th class="n">Physician hr/yr</th><th class="n">Encounters per physician hour</th><th class="n">Projected encounters</th><th class="n">Net APC</th><th class="n">Projected revenue</th><th class="n">Revenue per physician hour</th></tr></thead><tbody>
-  ${rv.map(r=>`<tr><td>${esc(r.s.name)}</td><td class="n">${f0(r.yr)}</td><td class="n"><input type="number" class="w2" step="0.01" data-eph="${r.s.id}" value="${r.s.eph}"></td><td class="n">${f0(r.enc)}</td><td class="n"><input type="number" class="w2" step="0.01" data-apc="${r.s.id}" value="${r.s.apc}"></td><td class="n">${usd(r.rev)}</td><td class="n">${usd(r.rev/(r.yr||1))}</td></tr>`).join('')}
-  <tr class="tot"><td>Total</td><td class="n">${f0(RT.yr)}</td><td class="n">${f2(RT.enc/(RT.yr||1))}</td><td class="n">${f0(RT.enc)}</td><td class="n">${usd(RT.rev/(RT.enc||1))}</td><td class="n">${usd(RT.rev)}</td><td class="n">${usd(RT.rev/(RT.yr||1))}</td></tr></tbody></table></div>
+  <div class="note">Patients a year times Net APC (net professional fee collections per visit). Patients a year are set in the Sites and patients box at the top (TeamHealth August 2026 report volume, annualized) and stay fixed when physician hours change, so adding hours lowers patients per physician hour and adds cost without adding revenue. Patients per physician hour includes patients seen by APPs.</div>
+  <div class="wrap"><table><thead><tr><th>Site</th><th class="n">Physician hr/yr</th><th class="n">Patients a year</th><th class="n">Patients per physician hour</th><th class="n">Net APC</th><th class="n">Projected revenue</th><th class="n">Revenue per physician hour</th></tr></thead><tbody>
+  ${rv.map(r=>`<tr><td>${esc(r.s.name)}</td><td class="n">${f0(r.yr)}</td><td class="n">${f0(r.enc)}</td><td class="n">${f2(r.enc/(r.yr||1))}</td><td class="n"><input type="number" class="w2" step="0.01" data-apc="${r.s.id}" value="${r.s.apc}"></td><td class="n">${usd(r.rev)}</td><td class="n">${usd(r.rev/(r.yr||1))}</td></tr>`).join('')}
+  <tr class="tot"><td>Total</td><td class="n">${f0(RT.yr)}</td><td class="n">${f0(RT.enc)}</td><td class="n">${f2(RT.enc/(RT.yr||1))}</td><td class="n">${usd(RT.rev/(RT.enc||1))}</td><td class="n">${usd(RT.rev)}</td><td class="n">${usd(RT.rev/(RT.yr||1))}</td></tr></tbody></table></div>
   <h3>Revenue check against the TeamHealth August 2026 report</h3>
   <div class="note">TeamHealth reports net payor revenue for October 2025 to August 2026 (335 days). Annualized is that times 365 / 335. The $34 million figure is TeamHealth's South subtotal (Tampa General, Peds, Outpatient Center (Brandon) and Kennedy). The North sites add about $21 million. Differences come from scheduled physician hours on this site (August to October 2026) against the hours in the report.</div>
   <div class="wrap"><table><thead><tr><th>Site</th><th class="n">TeamHealth net payor revenue, Oct 2025 to Aug 2026</th><th class="n">Annualized</th><th class="n">Report physician hours, annualized</th><th class="n">This site, scheduled hr/yr</th><th class="n">This site, projected revenue</th><th class="n">Difference</th></tr></thead><tbody>
-  ${(()=>{const rows=selSites.filter(s=>s.th).map(s=>{const f=365/s.th.days,yr=s.sched*12,pr=yr*s.eph*s.apc;return {s,rev:s.th.rev,an:s.th.rev*f,hrs:s.th.hrs*f,yr,pr}});const tot=(f)=>rows.filter(f).reduce((a,r)=>{a.rev+=r.rev;a.an+=r.an;a.hrs+=r.hrs;a.yr+=r.yr;a.pr+=r.pr;return a},{rev:0,an:0,hrs:0,yr:0,pr:0});
+  ${(()=>{const rows=selSites.filter(s=>s.th).map(s=>{const f=365/s.th.days,yr=s.sched*12,pr=s.pts*s.apc;return {s,rev:s.th.rev,an:s.th.rev*f,hrs:s.th.hrs*f,yr,pr}});const tot=(f)=>rows.filter(f).reduce((a,r)=>{a.rev+=r.rev;a.an+=r.an;a.hrs+=r.hrs;a.yr+=r.yr;a.pr+=r.pr;return a},{rev:0,an:0,hrs:0,yr:0,pr:0});
    const line=(l,r,c)=>`<tr class="${c||''}"><td>${l}</td><td class="n">${usd(r.rev)}</td><td class="n">${usd(r.an)}</td><td class="n">${f0(r.hrs)}</td><td class="n">${f0(r.yr)}</td><td class="n">${usd(r.pr)}</td><td class="n">${dl(r.pr-r.an)}</td></tr>`;
    const sub=(reg,l)=>{const t=tot(r=>r.s.region===reg||(reg==='South'&&r.s.region==='Peds'));return rows.some(r=>r.s.region===reg)?line(l,t,'tot'):''};
    return rows.filter(r=>r.s.region!=='North').map(r=>line(esc(r.s.name),r)).join('')+sub('South','South and Peds (TeamHealth steady state subtotal)')+rows.filter(r=>r.s.region==='North').map(r=>line(esc(r.s.name),r)).join('')+sub('North','North sites')+line('Total',tot(()=>true),'tot')})()}
@@ -495,7 +503,7 @@ function bind(){
   on('[data-preset]','click',e=>setSel(PRESETS[+e.target.dataset.preset][1]));
   on('[data-sel]','change',e=>{const k=e.target.dataset.sel;setSel(e.target.checked?[...ui.sel,k]:ui.sel.filter(x=>x!==k))});
   on('[data-apc]','change',e=>{D.sites.find(s=>s.id===e.target.dataset.apc).apc=num(e.target.value);rr()});
-  on('[data-eph]','change',e=>{D.sites.find(s=>s.id===e.target.dataset.eph).eph=num(e.target.value);rr()});
+  on('[data-pts]','change',e=>{const x=D.sites.find(s=>s.id===e.target.dataset.pts);x.pts=Math.max(0,num(e.target.value))*(+e.target.dataset.mul||1);rr()});
   $('q').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();answer()}});
   $('dl').onclick=async()=>{const blob=await encryptObj(D);const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(blob)],{type:'application/json'}));a.download='data.enc';a.click()};
 }
