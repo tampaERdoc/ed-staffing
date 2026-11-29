@@ -89,7 +89,7 @@ ul.cl{margin:6px 0;padding-left:18px}ul.cl li{margin:3px 0}
   <div id="pwmsg" class="neg" style="margin-top:8px"></div>
 </div></div>
 <header><h1>TGH ED Staffing Rates and Hours</h1><div class="sub" id="hsub"></div></header>
-<nav><a href="#s-top">Sites and patients</a><a href="#s-sum">Hours gap</a><a href="#s-sites">Sites</a><a href="#s-shift">Shift types and rates</a><a href="#s-rev">Cost, revenue and margin</a><a href="#s-ask">Questions</a><a href="#s-phys">Physicians</a><a href="#s-cand">Candidates</a><a href="#s-app">APPs</a><a href="#s-summ">Summary</a><a href="#s-data">Data and sources</a><span style="flex:1"></span><button class="sec" id="navreset" style="margin:5px 0" hidden>Reset to default numbers</button></nav>
+<nav><a href="#s-top">Sites and patients</a><a href="#s-sum">Hours gap</a><a href="#s-sites">Sites</a><a href="#s-shift">Shift types and rates</a><a href="#s-rev">Cost, revenue and margin</a><a href="#s-ask">Questions</a><a href="#s-phys">Physicians</a><a href="#s-cand">Candidates</a><a href="#s-app">APPs</a><a href="#s-summ">Summary</a><a href="#s-fy28">FY28 concessions</a><a href="#s-data">Data and sources</a><span style="flex:1"></span><button class="sec" id="navreset" style="margin:5px 0" hidden>Reset to default numbers</button></nav>
 <main id="app" hidden></main>
 <div id="btgf" hidden></div>
 <script>
@@ -324,6 +324,7 @@ function render(){
   add('14','Total EM physician revenue minus physician staffing minus APP staffing',dl(RT.rev-RT.cth-RT.acost)+' a year','Revenue '+usd(RT.rev)+', physicians '+usd(RT.cth)+', APPs '+usd(RT.acost));
   const mk=D.meta.mk||0.88;
   const BT=btgCalc(D),BR=btgCalc(BASE),BN=btgNCalc(D),BRN=btgNCalc(BASE),BTT=BT.back+BN.back;const btgRef=ui.btgRef!=null?ui.btgRef:BR.back+BRN.back;
+  const f28=(X,C)=>{const h=X.sites.filter(s=>['M','P','B','K'].includes(s.id)).reduce((a,s)=>a+s.sched*12,0);return {h,rate:h?C.ph/h:0,conc:C.ph/C.mk-C.ph}};const c2=x=>'$'+x.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});const F28=f28(D,BT),F28R=f28(BASE,BR);
   const dlt=x=>Math.abs(x)<0.5?'<span class="muted">no change</span>':`<span class="${x>0?'pos':'neg'}">${x>0?'+':'−'}${usd(Math.abs(x))}</span>`;
   const pay=[]; const pp=(l,h,c,tot)=>pay.push({l,h,c,tot});
   if(has(SO))pp('South sites physicians (Main adult, Brandon, Kennedy)',SO.yr,SO.cth);
@@ -361,6 +362,25 @@ function render(){
   <div class="note">Assumes the administrative concession (Section 1.3.h, USF administrative costs passed through at cost) is in place, while TGH still pays TeamHealth's cost divided by <input type="number" step="0.01" id="mkdiv" class="w" value="${mk}"> on clinician rates (TeamHealth's 12% margin on expense). Physician rates are the TeamHealth contract rate. APP rates are TeamHealth's APP cost per hour. Follows the site tick boxes.</div>
   <div class="wrap" style="max-height:none"><table><thead><tr><th>Clinician hours</th><th class="n">Hours a year</th><th class="n">Rate before markup</th><th class="n">Cost before markup</th><th class="n">Rate after markup</th><th class="n">Cost after markup (TGH pays)</th><th class="n">Markup amount</th></tr></thead><tbody>
   ${pay.map(p=>`<tr class="${p.tot?'tot':''}"><td>${p.l}</td><td class="n">${f0(p.h)}</td><td class="n">${p.h?usd(p.c/p.h):''}</td><td class="n">${usd(p.c)}</td><td class="n">${p.h?usd(p.c/mk/p.h):''}</td><td class="n">${usd(p.c/mk)}</td><td class="n">${usd(p.c/mk-p.c)}</td></tr>`).join('')}
+  </tbody></table></div></section>
+  <section id="s-fy28"><h2>Proposed FY28 Physician Rate Concessions</h2>
+  <div class="note">Proposed for FY28. TGH receives a concession on TeamHealth's markup for physician hours at the South sites including Peds (Main adult, Pediatric ED, Brandon, Kennedy) and pays the physician rates at cost. The administrative concession on line 20 stays in place. APP rates and the other direct costs are still paid at cost divided by ${BT.mk}. North sites are unchanged. This covers all four South sites whatever is ticked at the top, and changes as soon as hours or rates are edited anywhere on the page.</div>
+  <div class="wrap" style="max-height:none"><table><thead><tr><th>Line</th><th class="n">South sites with Peds</th><th class="n">Change</th></tr></thead><tbody>
+  <tr><td>Physician hours a year</td><td class="n">${f0(F28.h)}</td><td class="n"></td></tr>
+  <tr><td>True mixed physician rate, at cost (contract rates weighted by scheduled hours and shift type)</td><td class="n">${c2(F28.rate)}</td><td class="n"></td></tr>
+  <tr><td>Current mixed rate TGH pays, with markup (cost divided by ${BT.mk})</td><td class="n">${c2(F28.rate/BT.mk)}</td><td class="n"></td></tr>
+  <tr><td>Current markup per hour</td><td class="n">${c2(F28.rate/BT.mk-F28.rate)}</td><td class="n"></td></tr>
+  <tr><td>Physician cost a year at cost</td><td class="n">${usd(BT.ph)}</td><td class="n"></td></tr>
+  <tr><td>Physician cost a year with markup (current)</td><td class="n">${usd(BT.ph/BT.mk)}</td><td class="n"></td></tr>
+  <tr class="tot"><td>Markup concession to TGH a year (TGH pays cost)</td><td class="n">${usd(F28.conc)}</td><td class="n">${dlt(F28.conc-F28R.conc)}</td></tr>
+  </tbody></table></div>
+  <div class="btgbig"><div><div class="btgl">Back to TGH a year with the FY28 physician rate concession, all eight sites</div><div class="btgv">${usd(BTT+F28.conc)}</div><div class="btgd">${dlt(F28.conc)} from the current Back to TGH of ${usd(BTT)}</div>
+  <div class="note" style="margin:6px 0 0">South sites with Peds ${usd(BT.back+F28.conc)} (current ${usd(BT.back)}) &nbsp; North sites ${usd(BN.back)} (unchanged)</div></div></div>
+  <div class="wrap" style="max-height:none"><table><thead><tr><th>Line</th><th class="n">Current</th><th class="n">With FY28 concession</th><th class="n">Change</th></tr></thead><tbody>
+  <tr><td>Back to TGH, South sites with Peds</td><td class="n">${usd(BT.back)}</td><td class="n">${usd(BT.back+F28.conc)}</td><td class="n">${dlt(F28.conc)}</td></tr>
+  <tr><td>Back to TGH, North sites</td><td class="n">${usd(BN.back)}</td><td class="n">${usd(BN.back)}</td><td class="n">${dlt(0)}</td></tr>
+  <tr class="tot"><td>Back to TGH, all eight sites</td><td class="n">${usd(BTT)}</td><td class="n">${usd(BTT+F28.conc)}</td><td class="n">${dlt(F28.conc)}</td></tr>
+  <tr><td>Net anesthesiology cost to TGH after the EM offset</td><td class="n">${usd((D.meta.anes||0)-BTT)}</td><td class="n">${usd((D.meta.anes||0)-BTT-F28.conc)}</td><td class="n">${dlt(F28.conc)}</td></tr>
   </tbody></table></div></section>`;
 
   h+=`<section id="s-ask"><h2>Questions</h2><div class="note">Type a question about placing a hire. This box works from the numbers on this page and only the sites ticked at the top. It handles two kinds of question. Where can I put the hours for a hire at a given clinical FTE or number of hours. Where should I put the hours to raise base salary by a dollar amount, using the base rate for each site and shift. It is a calculator and not a chat assistant.</div>
