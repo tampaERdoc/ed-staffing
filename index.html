@@ -82,6 +82,13 @@ ul.cl{margin:6px 0;padding-left:18px}ul.cl li{margin:3px 0}
 #finbox[hidden]{display:none!important}
 a.cvl{color:var(--blue);text-decoration:underline;cursor:pointer}
 #cvmodal{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:1000;display:flex;align-items:center;justify-content:center}#cvmodal[hidden]{display:none}.cvbox{background:#fff;width:min(1000px,96vw);height:92vh;border-radius:8px;display:flex;flex-direction:column;overflow:hidden}.cvbar{display:flex;gap:10px;align-items:center;padding:8px 12px;border-bottom:1px solid var(--line)}#cvf{flex:1;overflow:auto;background:#525659;padding:12px;display:flex;flex-direction:column;align-items:center;gap:12px}#cvf canvas{background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.4);max-width:100%}.btnl{color:var(--blue);text-decoration:underline;cursor:pointer;font-size:14px}
+#facdlg{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:900;display:flex;align-items:flex-start;justify-content:center;padding:2vh 0}#facdlg[hidden]{display:none}
+.facbox{background:#fff;width:min(1180px,97vw);max-height:96vh;overflow:auto;border-radius:8px;padding:16px 20px 20px}
+.fachead{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;position:sticky;top:-16px;background:#fff;padding:10px 0 8px;border-bottom:1px solid var(--line);z-index:2}
+.facgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(460px,100%),1fr));gap:18px}
+.facbox label{font-size:12px;color:#4a5963}.facbox label.tyl{display:inline-block;margin:1px 10px 1px 0;white-space:nowrap}
+.ansbox{background:var(--soft);border:1px solid #b9d3c8;border-radius:8px;padding:9px 12px;margin-top:8px;font-size:13px}
+tr.sub td{background:#f1f5f7}
 </style>
 </head>
 <body>
@@ -93,9 +100,10 @@ a.cvl{color:var(--blue);text-decoration:underline;cursor:pointer}
   <div id="pwmsg" class="neg" style="margin-top:8px"></div>
 </div></div>
 <header><h1>TGH ED Staffing Rates and Hours</h1><div class="sub" id="hsub"></div></header>
-<nav><a href="#s-dir">Directions</a><a href="#s-top">Sites and patients</a><a href="#s-sum">Hours gap</a><a href="#s-sites">Sites</a><a href="#s-shift">Shift types and rates</a><a href="#s-rev">Cost, revenue and margin</a><a href="#s-ask">Questions</a><a href="#s-phys">Physicians</a><a href="#s-cand">Candidates</a><a href="#s-app">APPs</a><a href="#s-summ">Summary</a><a href="#s-fy28">FY28 concessions</a><a href="#s-fy29">FY29 concessions</a><a href="#s-fy30">FY30 new FSEDs</a><a href="#s-fy31">FY31 new FSEDs</a><a href="#s-runs">Run charts</a><a href="#s-data">Data and sources</a><span style="flex:1"></span><span id="finbox" hidden style="display:flex;gap:6px;align-items:center;margin:5px 8px 5px 0"><input type="password" id="finpw" placeholder="Financials password" autocomplete="off" style="width:170px"><button class="sec" id="fingo">Show financials</button><span id="finmsg" class="neg" style="font-size:12px"></span></span><button class="sec" id="navreset" style="margin:5px 0" hidden>Reset to default numbers</button></nav>
+<nav><a href="#s-dir">Directions</a><a href="#s-top">Sites and patients</a><a href="#s-sum">Hours gap</a><a href="#s-sites">Sites</a><a href="#s-shift">Shift types and rates</a><a href="#s-rev">Cost, revenue and margin</a><a href="#s-ask">Questions</a><a href="#s-phys">Physicians</a><a href="#s-fac">Faculty</a><a href="#s-cand">Candidates</a><a href="#s-app">APPs</a><a href="#s-summ">Summary</a><a href="#s-fy28">FY28 concessions</a><a href="#s-fy29">FY29 concessions</a><a href="#s-fy30">FY30 new FSEDs</a><a href="#s-fy31">FY31 new FSEDs</a><a href="#s-runs">Run charts</a><a href="#s-data">Data and sources</a><span style="flex:1"></span><span id="finbox" hidden style="display:flex;gap:6px;align-items:center;margin:5px 8px 5px 0"><input type="password" id="finpw" placeholder="Financials password" autocomplete="off" style="width:170px"><button class="sec" id="fingo">Show financials</button><span id="finmsg" class="neg" style="font-size:12px"></span></span><button class="sec" id="navreset" style="margin:5px 0" hidden>Reset to default numbers</button></nav>
 <main id="app" hidden></main>
 <div id="btgf" hidden></div>
+<div id="facdlg" hidden></div>
 <script>
 "use strict";
 const enc=new TextEncoder(),dec=new TextDecoder();
@@ -577,11 +585,12 @@ function render(){
   <div class="row"><input type="text" id="psearch" placeholder="Find a physician" value="${esc(ql)}"><select id="pemp">${['all','USF EM','TeamHealth or other','Pediatric EM'].map(e=>`<option value="${e}" ${ui.emp===e?'selected':''}>${e==='all'?'All employers':e}</option>`).join('')}</select><span class="note">${rows.length} shown</span><button class="sec" id="addp">Add a physician</button></div>
   <div class="wrap"><table><thead><tr><th>Count</th><th>Physician</th><th>Employer</th><th class="n">Contracted hr/mo, all sites</th><th class="n">cFTE</th>${sids.map(k=>{const s=m.site[k].s;return `<th class="n" title="${esc(s.name)}">${esc(short(s.name))}</th>`}).join('')}<th class="n">Avg scheduled hr/mo, Aug to Oct</th><th class="n">Hours worked, last 12 months</th><th class="n">FACULTY DATA sheet</th><th>Source</th></tr></thead><tbody>
   ${rows.map(({p,i})=>{const tot=Object.values(p.alloc).reduce((a,b)=>a+b,0),oc=Object.values(p.oct).reduce((a,b)=>a+b,0);
-    return `<tr class="${p.on?'':'off'}"><td><input type="checkbox" data-pon="${i}" ${p.on?'checked':''}></td><td>${p.added?`<input type="text" data-pname="${i}" value="${esc(p.name)}" style="width:150px">`:cvLink(p.name,p.name)} ${p.status?`<span class="tag ${p.status==='PRN'?'prn':'leave'}">${esc(p.status)}</span>`:''}</td><td>${empTag(p.emp)}</td>
+    return `<tr class="${p.on?'':'off'}"><td><input type="checkbox" data-pon="${i}" ${p.on?'checked':''}></td><td>${p.added?`<input type="text" data-pname="${i}" value="${esc(p.name)}" style="width:150px">`:cvLink(p.name,p.name)}${((D.fac||{})[p.name]||p.emp==='USF EM')?` <a href="#" data-fac="${i}" class="cvl" style="font-size:11px">effort${FIN?' and funding':''}</a>`:''} ${p.status?`<span class="tag ${p.status==='PRN'?'prn':'leave'}">${esc(p.status)}</span>`:''}</td><td>${empTag(p.emp)}</td>
     <td class="n"><input type="number" data-ptot="${i}" value="${f1(tot).replace(/,/g,'')}"></td><td class="n">${f2(tot/F)}</td>
     ${sids.map(k=>`<td class="n"><input type="number" data-pa="${i}" data-k="${k}" value="${p.alloc[k]?f1(p.alloc[k]).replace(/,/g,''):''}" placeholder="${p.oct[k]?'('+f0(p.oct[k])+')':''}"></td>`).join('')}
     <td class="n">${oc?f0(oc):''}</td><td class="n">${p.yr?f0(p.yr):''}</td><td class="n">${p.sheet==null?'':p.sheet}</td><td class="note" style="margin:0;white-space:normal;min-width:260px">${esc(p.src)}${p.note?'<br>'+esc(p.note):''}</td></tr>`}).join('')}
   </tbody></table></div><div class="note">Grey numbers in brackets are average scheduled hours a month at that site, August to October 2026. Hours worked, last 12 months is November 2025 to October 2026 across all eight sites.</div></section>`;
+  h+=facSection(m);
 
   const copt=(v,ids)=>`<option value="auto" ${v==='auto'?'selected':''}>Where the model shows need</option><option value="even" ${v==='even'?'selected':''}>Even split</option>${ids.map(k=>`<option value="${k}" ${v===k?'selected':''}>${esc(m.site[k].s.name)}</option>`).join('')}`;
   const ct=m.cand.reduce((a,x)=>{if(x.c.on){const ins=Object.values(x.pl).reduce((p,q)=>p+q,0);a.in+=ins;a.out+=x.out}return a},{in:0,out:0});
@@ -630,7 +639,211 @@ function render(){
   <li class="finonly">Back to TGH is revenue less what TGH pays. South sites with Peds follow Model 4 of the Seven Cost Models (full USF with the administrative concession). North sites are paid at cost divided by the markup divisor. The FY28 to FY31 sections and the run charts build on those numbers, and FY26 comes from the TeamHealth August 2026 report with September 2026 estimated.</li>
   <li>Shift types are matched to contract rates as follows. Main Pod day shifts to Main Day, Pod 2 E to Main Midday, Pivot D and Pivot 2 to Pivot Day, Pod night shifts to Main Night, Pivot N to Pivot Night. Brandon 7A and 1P starts to Brandon Day and 7P to 7A to Brandon Night. AM and MID shifts at other sites to Day and PM shifts to Night.</li></ul>
   ${checks.length?`<h3>North physicians counted as contracted from their work pattern</h3><ul class="cl">${checks.map(p=>`<li><b>${esc(p.name)}</b>, ${f0(Object.values(p.alloc).reduce((a,b)=>a+b,0))} a month. ${esc(p.note)}</li>`).join('')}</ul><div class="note">${esc(D.meta.northNot||'')}</div>`:''}</section>`;
-  $('app').innerHTML=h; (()=>{const B={back:btgCalc(D).back+btgNCalc(D).back},R=ui.btgRef!=null?ui.btgRef:btgCalc(BASE).back+btgNCalc(BASE).back,d=B.back-R;const f=$('btgf');f.hidden=false;f.innerHTML=`<div class="btgl">Back to TGH a year</div><div class="btgfv">${usd(B.back)}</div><div>${Math.abs(d)<0.5?'<span class="muted">no change</span>':`<span class="${d>0?'pos':'neg'}">${d>0?'+':'−'}${usd(Math.abs(d))}</span>`}</div><a href="#s-summ">Details</a>`})(); $('navreset').disabled=!dirty(); stripFin(); bind(); loadCVs(); window.scrollTo(0,y);
+  $('app').innerHTML=h; (()=>{const B={back:btgCalc(D).back+btgNCalc(D).back},R=ui.btgRef!=null?ui.btgRef:btgCalc(BASE).back+btgNCalc(BASE).back,d=B.back-R;const f=$('btgf');f.hidden=false;f.innerHTML=`<div class="btgl">Back to TGH a year</div><div class="btgfv">${usd(B.back)}</div><div>${Math.abs(d)<0.5?'<span class="muted">no change</span>':`<span class="${d>0?'pos':'neg'}">${d>0?'+':'−'}${usd(Math.abs(d))}</span>`}</div><a href="#s-summ">Details</a>`})(); $('navreset').disabled=!dirty(); stripFin(); bind(); loadCVs(); renderFac(); window.scrollTo(0,y);
+}
+
+/* ---------- faculty effort, funding and cost ---------- */
+const SITE_TYPES={M:['MAIN_D','MAIN_M','MAIN_M2','MAIN_N','MAIN_N2'],P:['PEDS_D','PEDS_N'],B:['BHP_D','BHP_N'],K:['KEN_D','KEN_N'],BV:['BSH_D','BSH_N'],SH:['BSH_D','BSH_N'],CE:['CR_D','CR_N'],CM:['CR_D','CR_N']};
+const TYL={MAIN_D:'Day',MAIN_M:'Midday',MAIN_M2:'Pivot day',MAIN_N:'Night',MAIN_N2:'Pivot night'};
+const tyl=k=>TYL[k]||(/_N$/.test(k)?'Night':'Day');
+const GENF={fte:1,edu:0,adm:0,oth:0,wh:{},stip:[],gen:true};
+const us=v=>v<0?'−'+usd(-v):usd(v);
+const sumv=o=>Object.values(o||{}).reduce((a,b)=>a+(+b||0),0);
+function facOf(X,p,make){ X.fac=X.fac||{}; let f=X.fac[p.name]; if(!f&&make){f=X.fac[p.name]=JSON.parse(JSON.stringify(GENF))} return f }
+function facShares(X,f,sid){
+  const ty=SITE_TYPES[sid]||[], o={};
+  const mx=f&&f.mix&&f.mix[sid]; if(mx){const t=ty.reduce((a,k)=>a+(mx[k]||0),0); if(t>0){ty.forEach(k=>o[k]=(mx[k]||0)/t);return o}}
+  const w=(f&&f.wh)||{}; let t=ty.reduce((a,k)=>a+(w[k]||0),0); if(t>0){ty.forEach(k=>o[k]=(w[k]||0)/t);return o}
+  const s=X.sites.find(s=>s.id===sid), by={}; ((s&&s.shifts)||[]).forEach(x=>by[x.type]=(by[x.type]||0)+(x.mh!=null?x.mh:x.oct));
+  t=ty.reduce((a,k)=>a+(by[k]||0),0); ty.forEach(k=>o[k]=t>0?(by[k]||0)/t:1/ty.length); return o;
+}
+function facCalc(X,p){
+  const f=facOf(X,p)||GENF, R=X.meta.fr||{}, hY=R.h||1440, th={}; let H=0;
+  if(p.on!==false) for(const sid in p.alloc){const a=p.alloc[sid]||0; if(!a)continue; const sh=facShares(X,f,sid); for(const k in sh)th[k]=(th[k]||0)+a*12*sh[k]; H+=a*12}
+  let base=0,pay=0; for(const k in th){const r=X.rates.find(r=>r.id===k)||{th:0,base:0}; base+=th[k]*r.base; pay+=th[k]*r.th}
+  const cfte=H/hY, ucs=f.ucs||0, asf=f.asf||0, sal=ucs+asf, has=!f.gen||sal>0;
+  const ucsFr=ucs*(R.ucsFr||0);
+  const C=f.cal||{}; const asfFr=(has&&R.ss)?Math.max(0,Math.min(asf,R.ssCap)*R.ss+asf*R.med+Math.max(0,asf-R.medXAt)*R.medX+Math.min(asf,R.retCap)*R.ret+R.fix+(C.aOff||0)):0;
+  const stip=(f.stip||[]).reduce((s,x)=>s+num(x[1]),0), adds=(f.adds||[]).reduce((s,x)=>s+num(x[1]),0);
+  const dean=Math.min(Math.max(0,(R.dean||0)*sal*(cfte+(C.dOff||0))),R.deanCap||0);
+  const cBen=Math.max(0,(ucsFr+asfFr)*Math.min(1,cfte/(f.fte||1))*(C.bK==null?1:C.bK)+(C.bOff||0));
+  const sign=f.sign||0, mal=f.mal||0, oh=f.oh||0;
+  const exp=sal+ucsFr+asfFr+sign+mal+dean+oh;
+  const thPass=sign+mal+dean+oh, thFund=base+cBen+thPass+stip;
+  const ug=(f.gme||0)+(f.ume||0), other=(f.other||0)+adds, rev=thFund+ug+other;
+  const bhpH=(th.BHP_D||0)+(th.BHP_N||0);
+  return {f,th,H,cfte,base,pay,spread:pay-base,wRate:H?base/H:0,wTh:H?pay/H:0,sal,ucs,asf,ucsFr,asfFr,stip,adds,dean,cBen,sign,mal,oh,exp,thPass,thFund,ug,other,rev,cm:rev-exp,
+    assigned:cfte+(f.edu||0)+(f.adm||0)+(f.oth||0),bhpInc:bhpH*(R.bhpInc||0)};
+}
+function facTouch(p){const f=facOf(D,p,true); return f}
+function facSetType(p,sid,type,v){ // hours a month for one shift type at one site
+  const f=facTouch(p), sh=facShares(D,f,sid), a=p.alloc[sid]||0, cur={}; (SITE_TYPES[sid]||[]).forEach(k=>cur[k]=a*(sh[k]||0)); cur[type]=Math.max(0,v);
+  const t=sumv(cur); f.mix=f.mix||{}; f.mix[sid]=cur; if(t>0)p.alloc[sid]=Math.round(t*100)/100; else {delete p.alloc[sid]; delete f.mix[sid]}
+  if(/^No contract/.test(p.src)&&t>0)p.src='Entered on this site';
+}
+function facScaleHours(p,annual,site){ // set annual contracted hours, all sites in proportion or one site
+  const tot=sumv(p.alloc)*12;
+  if(site&&site!=='all'){const d=(annual-tot)/12; const v=Math.max(0,(p.alloc[site]||0)+d); if(v>0)p.alloc[site]=v; else delete p.alloc[site]}
+  else if(tot>0){const k=Math.max(0,annual)/tot; for(const s in p.alloc)p.alloc[s]*=k}
+  else if(annual>0){const o=sumv(p.oct); if(o>0){for(const s in p.oct)p.alloc[s]=annual/12*p.oct[s]/o}else p.alloc={M:annual/12}}
+  for(const s in p.alloc){p.alloc[s]=Math.round(p.alloc[s]*100)/100; if(p.alloc[s]<=0)delete p.alloc[s]}
+  if(/^No contract/.test(p.src)&&annual>0)p.src='Entered on this site';
+}
+function facUndo(p){const b=BASE.phys.find(x=>x.name===p.name); if(b){p.alloc=JSON.parse(JSON.stringify(b.alloc));p.on=b.on;p.src=b.src}
+  const bf=(BASE.fac||{})[p.name]; if(bf)D.fac[p.name]=JSON.parse(JSON.stringify(bf)); else if(D.fac)delete D.fac[p.name]}
+function moveEffort(p,o){ // o: fte, to (edu, adm, oth), label, fund, hrsY, site
+  const f=facTouch(p), hY=(D.meta.fr||{}).h||1440, out=[];
+  if(o.fte){f[o.to]=Math.max(0,Math.round(((f[o.to]||0)+o.fte)*10000)/10000); out.push(`${o.fte>0?'Added':'Removed'} ${f2(Math.abs(o.fte))} FTE ${o.fte>0?'to':'from'} ${({edu:'education',adm:'administration',oth:'other effort'})[o.to]}${o.label?' ('+esc(o.label)+')':''}.`)}
+  if(o.fund){f.adds=f.adds||[];f.adds.push([o.label||'What if funding',Math.round(o.fund)]); out.push(`Added funding of ${FIN?us(o.fund):'the stated amount'} a year.`)}
+  const drop=o.hrsY!=null?o.hrsY:(o.fte||0)*hY;
+  if(drop){const tot=sumv(p.alloc)*12; facScaleHours(p,Math.max(0,tot-drop),o.site); const now=sumv(p.alloc)*12;
+    out.push(`${drop>0?'Reduced':'Raised'} contracted clinical hours by ${f0(Math.abs(tot-now))} a year (${f1(Math.abs(tot-now)/12)} a month), ${o.site&&o.site!=='all'?'at '+esc(D.sites.find(s=>s.id===o.site).name):'across the current sites in proportion'}. Now ${f0(now)} a year.`)}
+  return out;
+}
+function whatIf(text,p0){
+  const t=' '+String(text||'').toLowerCase().replace(/,/g,'')+' '; let p=p0;
+  const cand=D.phys.filter(x=>x.emp!=='TeamHealth or other'||(D.fac||{})[x.name]).map(x=>({x,parts:x.name.toLowerCase().split(/\s+/)})).filter(({parts})=>t.includes(' '+parts[parts.length-1])||(parts.length>2&&t.includes(' '+parts[parts.length-2]+' ')));
+  if(cand.length===1)p=cand[0].x; else if(cand.length>1){const full=cand.filter(({x})=>t.includes(x.name.toLowerCase())||t.includes(x.name.toLowerCase().split(/\s+/)[0]+' ')); if(full.length===1)p=full[0].x; else if(!p0)return {msg:`More than one physician matches (${cand.map(c=>esc(c.x.name)).join(', ')}). Add the first name.`}}
+  if(!p)return {msg:'Name the faculty member in the question, for example Hansen picks up 0.1 in a doctoring course and drops 12 hours a month.'};
+  const SN=[['M',/\b(main|tgh main|davis)\b/],['B',/\b(brandon|bhp|healthplex)\b/],['K',/\bkennedy\b/],['P',/\b(peds|pediatric)\b/],['BV',/\bbrooksville\b/],['SH',/\bspring hill\b/],['CE',/\b(crystal river fsed|cr fsed|emergency center)\b/],['CM',/\b(crystal river|crmc)\b/]];
+  const siteIn=s=>{for(const [k,re] of SN)if(re.test(s))return k;return null};
+  const out=[]; let did=false; const had=!!(D.fac||{})[p.name], f=facTouch(p), hY=(D.meta.fr||{}).h||1440;
+  const hrs=(m)=>{let v=parseFloat(m[1]);const u=m[2]||'';const per=/year|yr|annual/.test(u)?'y':(/month|mo/.test(u)?'m':(v<=60?'m':'y'));return per==='m'?v*12:v};
+  // move hours between sites
+  let m=t.match(/(?:move|shift|switch)\w*\s+(\d+(?:\.\d+)?)\s*(?:clinical\s+)?(?:hours|hrs|hr)?\s*(?:a|per|each|\/)?\s*(month|mo|year|yr)?\s*from\s+(.+?)\s+to\s+(.+)/);
+  if(m){const a=siteIn(m[3]),b=siteIn(m[4]); if(a&&b){const hm=hrs([0,m[1],m[2]])/12, take=Math.min(hm,p.alloc[a]||0); if(take>0){p.alloc[a]-=take; if(p.alloc[a]<=0.005)delete p.alloc[a]; p.alloc[b]=(p.alloc[b]||0)+take; did=true; out.push(`Moved ${f1(take)} hours a month from ${esc(D.sites.find(s=>s.id===a).name)} to ${esc(D.sites.find(s=>s.id===b).name)}.`)}else out.push(`No contracted hours at ${esc(D.sites.find(s=>s.id===a).name)} to move.`)}}
+  else{
+    const cat=/doctoring|educat|teach|\bume\b|\bgme\b|course|clerkship|curricul|residency|fellowship director|program director/.test(t)?'edu':(/research|grant/.test(t)?'oth':(/admin|director|leadership|chief|medical director/.test(t)?'adm':null));
+    const mf=t.match(/(\d*\.\d+|\d+(?:\.\d+)?\s*%)\s*(?:c?fte)?/); let fte=0;
+    if(cat&&mf){fte=/%/.test(mf[1])?parseFloat(mf[1])/100:parseFloat(mf[1]); if(fte>1.5)fte=0; if(/\b(less|fewer|gives? up|drops?|loses?|removes?)\b[^.]{0,40}(doctoring|educat|teach|admin|research|course)/.test(t))fte=-fte}
+    const mh0=t.match(/(\d+(?:\.\d+)?)\s*(?:clinical\s+|contract\w*\s+)?(?:hours|hrs|hr)\b\s*(?:a|per|each|\/)?\s*(month|mo|year|yr|annual\w*)?/);
+    const mh2=!mh0&&t.match(/hours\s+(?:a\s+(month|year)\s+)?by\s+(\d+(?:\.\d+)?)\s*(?:hours|hrs)?\s*(?:a|per|each|\/)?\s*(month|mo|year|yr)?/); const mh=mh2?[mh2[0],mh2[2],mh2[3]||mh2[1]||'']:mh0;
+    let hY2=null; if(mh){const v=hrs(mh); const up=/\b(adds?|picks? up|more|extra|additional|increase\w*|raise\w*)\b[^.]{0,25}(\d+(?:\.\d+)?)\s*(?:clinical\s+)?(?:hours|hrs|hr)/.test(t)&&!/\b(drop\w*|reduc\w*|cut\w*|fewer|less|gives? up|lower\w*|decreas\w*)\b/.test(t); hY2=up?-v:v}
+    const isSal=/salary|raise|pay\b/.test(t)&&/\$/.test(t)&&!/fund/.test(t);
+    const md=t.match(/\$\s?(\d+(?:\.\d+)?)\s*(k|thousand)?/); let dol=md?parseFloat(md[1])*(md[2]?1000:1):0; if(md&&!md[2]&&dol<1000&&/\d\s*k\b/.test(t))dol*=1000;
+    const st=siteIn(t.replace(p.name.toLowerCase(),''));
+    if(fte||hY2!=null){const lab=(t.match(/doctoring\s*\d?/)||[''])[0].trim()||(cat==='edu'?'Education effort':(cat==='adm'?'Administrative effort':(cat==='oth'?'Other effort':'')));
+      out.push(...moveEffort(p,{fte,to:cat||'edu',label:lab?lab.replace(/^./,c=>c.toUpperCase()):'',fund:(!isSal&&dol)?dol:0,hrsY:hY2!=null?hY2:null,site:st||'all'})); did=true;
+      if(hY2==null&&fte)out.push(`No hours were stated, so clinical hours moved by ${f2(Math.abs(fte))} FTE times ${f0(hY)} hours.`);
+      if(mh&&!mh[2])out.push(`No period was stated for the hours, so ${mh[1]} was read as hours a ${parseFloat(mh[1])<=60?'month':'year'}.`)}
+    if(isSal&&dol){f.asf=(f.asf||0)+(/\b(cut|lower|reduc|decreas)/.test(t)?-dol:dol); did=true; out.push(`Changed ASF salary by ${us(dol)}.`)}
+    else if(dol&&!fte&&hY2==null&&/fund/.test(t)){f.adds=f.adds||[];f.adds.push(['What if funding',Math.round(dol)]);did=true;out.push(`Added funding of ${us(dol)} a year.`)}
+    if(/\b(only|all)\s+nights?\b/.test(t)||/\bnocturnist\b/.test(t)){f.mix=f.mix||{};for(const sid in p.alloc){const o={};SITE_TYPES[sid].forEach(k=>o[k]=0);const nk=SITE_TYPES[sid].find(k=>/_N$/.test(k));o[nk]=p.alloc[sid];f.mix[sid]=o}did=true;out.push('Set every contracted hour to night shifts at the current sites.')}
+    else if(/\b(only|all)\s+days?\b/.test(t)){f.mix=f.mix||{};for(const sid in p.alloc){const o={};SITE_TYPES[sid].forEach(k=>o[k]=0);o[SITE_TYPES[sid][0]]=p.alloc[sid];f.mix[sid]=o}did=true;out.push('Set every contracted hour to day shifts at the current sites.')}
+  }
+  if(!did&&!had)delete D.fac[p.name];
+  if(!did)return {p,msg:'This box could not read a change. Try wording such as picks up 0.1 in a doctoring course and drops 12 hours a month, or move 24 hours a month from Main to Brandon, or works only nights.'};
+  return {p,msg:out.join(' ')};
+}
+function facDelta(p){ // summary line of now against published
+  const bp=BASE.phys.find(x=>x.name===p.name), c=facCalc(D,p), b=bp?facCalc(BASE,bp):null; if(!b)return '';
+  const dh=c.H-b.H, parts=[];
+  parts.push(`Clinical hours ${f0(b.H)} to ${f0(c.H)} a year (${Math.abs(dh)<0.5?'no change':(dh>0?'+':'−')+f0(Math.abs(dh))}), cFTE ${f2(b.cfte)} to ${f2(c.cfte)}.`);
+  if(FIN)parts.push(`Cost ${us(b.exp)} to ${us(c.exp)}. Funding ${us(b.rev)} to ${us(c.rev)}. Margin ${us(b.cm)} to ${us(c.cm)} (<span class="${c.cm-b.cm>=0?'pos':'neg'}">${c.cm-b.cm>=0?'+':'−'}${us(Math.abs(c.cm-b.cm))}</span>).`);
+  const m=model(), sd=[]; for(const s of D.sites){const d=(p.on?(p.alloc[s.id]||0):0)-(bp.on?(bp.alloc[s.id]||0):0); if(Math.abs(d)>=0.05)sd.push(`${esc(s.name)} ${d>0?'+':'−'}${f1(Math.abs(d))} a month, open hours there now ${f0(m.site[s.id].open)}`)}
+  if(sd.length)parts.push('Sites. '+sd.join('. ')+'.');
+  return parts.join(' ');
+}
+function facSection(m){
+  const rows=D.phys.map((p,i)=>({p,i})).filter(({p})=>(D.fac||{})[p.name]||p.emp==='USF EM');
+  if(!rows.length)return '';
+  const T={H:0,sal:0,exp:0,th:0,o:0,rev:0,cm:0,d:0,c:0,e:0,a:0}; let n=0;
+  const tr=rows.map(({p,i})=>{const c=facCalc(D,p), bp=BASE.phys.find(x=>x.name===p.name), b=bp?facCalc(BASE,bp):c, f=c.f, d=c.cm-b.cm, ch=JSON.stringify([p.alloc,p.on,(D.fac||{})[p.name]||null])!==JSON.stringify(bp?[bp.alloc,bp.on,(BASE.fac||{})[p.name]||null]:null);
+    if(!f.gen){n++;T.H+=c.H;T.sal+=c.sal;T.exp+=c.exp;T.th+=c.thFund;T.o+=c.ug+c.other;T.rev+=c.rev;T.cm+=c.cm;T.d+=d;T.c+=c.cfte;T.e+=f.edu||0;T.a+=f.adm||0}
+    return `<tr class="${ch?'picked':''} ${p.on?'':'off'}"><td><a href="#" data-fac="${i}">${esc(p.name)}</a> ${p.status?`<span class="tag ${p.status==='PRN'?'prn':'leave'}">${esc(p.status)}</span>`:''}${ch?' <span class="tag prn">changed</span>':''}</td><td class="n">${f2(f.fte||1)}</td><td class="n">${f2(c.cfte)}</td><td class="n">${f2(f.edu||0)}</td><td class="n">${f2((f.adm||0)+(f.oth||0))}</td><td class="n">${f0(c.H)}</td>`+
+      (FIN?(f.gen?`<td class="muted" colspan="7">No record in the FY27 contract model. Open to enter salary and funding.</td>`:`<td class="n">${us(c.sal)}</td><td class="n">${us(c.exp)}</td><td class="n">${us(c.thFund)}</td><td class="n">${us(c.ug+c.other)}</td><td class="n">${us(c.rev)}</td><td class="n ${c.cm>=0?'pos':'neg'}">${us(c.cm)}</td><td class="n">${Math.abs(d)<0.5?'':`<span class="${d>0?'pos':'neg'}">${d>0?'+':'−'}${us(Math.abs(d))}</span>`}</td>`):'')+`</tr>`}).join('');
+  return `<section id="s-fac"><h2>USF faculty effort, funding and cost</h2><div class="note">One row for each USF physician. Click a name to open that person and change the FTE split, contracted hours by site and shift type${FIN?', salary, stipends, funding and cost':''}. Hours changed there change the hours gap and every section above. ${FIN?'Salary, fringe, stipends, GME and UME funding and overhead come from the FY27 contract model workbook (Dashboard sheet). Clinical hours come from this site, so totals differ from the workbook where the contracted hours differ. TeamHealth funding is contracted hours at the base rate for each shift type, plus the clinical share of benefits, malpractice and CME, the Dean\'s tax, overhead and stipends. ':''}Rows you have changed are marked.</div>
+  <h3>What if</h3><div class="note">Type a change for one faculty member. Examples. Hansen picks up 0.1 in a doctoring course and drops 12 hours a month. Move 24 hours a month from Main to Brandon for Riveros. Zachariah works only nights. This is a calculator that reads a few fixed kinds of wording. It is not a chat assistant.</div>
+  <textarea id="wq" placeholder="Name the faculty member and the change">${esc(ui.wq||'')}</textarea><div class="row"><button id="wask">Apply</button></div><div id="wans">${ui.wans||''}</div>
+  <div class="wrap" style="margin-top:10px"><table><thead><tr><th>Faculty member</th><th class="n">Appointment FTE</th><th class="n">Clinical FTE</th><th class="n">Education FTE</th><th class="n">Admin and other FTE</th><th class="n">Contracted hr/yr</th>${FIN?'<th class="n">Salary</th><th class="n">Total cost</th><th class="n">TeamHealth funding</th><th class="n">GME, UME and other funding</th><th class="n">Total funding</th><th class="n">Margin</th><th class="n">Margin change</th>':''}</tr></thead><tbody>${tr}
+  <tr class="tot"><td>Total, ${n} with a contract model record</td><td></td><td class="n">${f2(T.c)}</td><td class="n">${f2(T.e)}</td><td class="n">${f2(T.a)}</td><td class="n">${f0(T.H)}</td>${FIN?`<td class="n">${us(T.sal)}</td><td class="n">${us(T.exp)}</td><td class="n">${us(T.th)}</td><td class="n">${us(T.o)}</td><td class="n">${us(T.rev)}</td><td class="n ${T.cm>=0?'pos':'neg'}">${us(T.cm)}</td><td class="n">${Math.abs(T.d)<0.5?'':`<span class="${T.d>0?'pos':'neg'}">${T.d>0?'+':'−'}${us(Math.abs(T.d))}</span>`}</td>`:''}</tr></tbody></table></div></section>`;
+}
+function renderFac(){
+  const dlg=$('facdlg'); if(ui.fac==null){dlg.hidden=true;dlg.innerHTML='';document.body.style.overflow='';return}
+  const i=D.phys.findIndex(p=>p.name===ui.fac); if(i<0){ui.fac=null;dlg.hidden=true;return}
+  const y=dlg.firstElementChild?dlg.firstElementChild.scrollTop:0;
+  const p=D.phys[i], bp=BASE.phys.find(x=>x.name===p.name), c=facCalc(D,p), b=bp?facCalc(BASE,bp):null, f=c.f, wb=f.wb||null, R=D.meta.fr||{}, hY=R.h||1440, m=model();
+  const inp=(k,v,st)=>`<input type="number" data-fq="${k}" value="${v}" step="${st||1}" style="width:110px">`;
+  const dl=(a,bv,money)=>{if(bv==null)return '';const d=a-bv;if(Math.abs(d)<(money?0.5:0.005))return '';return `<span class="${d>0?'pos':'neg'}">${d>0?'+':'−'}${money?us(Math.abs(d)):f2(Math.abs(d))}</span>`};
+  const frow=(l,k,now,base,edit)=>`<tr><td>${l}</td><td class="n">${base==null?'':f2(base)}</td><td class="n">${edit?inp(k,Math.round(now*10000)/10000,0.01):f2(now)}</td><td class="n">${dl(now,base)}</td></tr>`;
+  const bf=b?b.f:null;
+  let h=`<div class="facbox"><div class="fachead"><div><h2 style="margin:0">${esc(p.name)} ${p.status?`<span class="tag ${p.status==='PRN'?'prn':'leave'}">${esc(p.status)}</span>`:''}</h2><div class="note" style="margin:2px 0 0">${esc(p.emp)}${f.st?', '+esc(f.st)+' in the FY27 contract model':''}${f.gen?'. No record in the FY27 contract model':''}. ${cvLink(p.name,'Open CV')}</div></div><div><button class="sec" id="facundo">Undo changes for this person</button> <button id="facclose">Close</button></div></div>`;
+  h+=`<div class="facgrid"><div><h3>What if</h3><div class="note">Move effort between clinical work and another role. Clinical hours change by the FTE times ${f0(hY)} unless you enter the hours.</div>
+   <div class="row" style="align-items:flex-end;gap:8px"><label>FTE<br><input type="number" id="wfte" value="0.1" step="0.05" style="width:70px"></label><label>Moves from clinical to<br><select id="wto"><option value="edu">Education</option><option value="adm">Administration</option><option value="oth">Other</option></select></label><label>Label<br><input type="text" id="wlab" placeholder="Doctoring course" style="width:140px"></label>
+   ${FIN?`<label>New funding a year<br><input type="number" id="wfund" placeholder="0" style="width:110px"></label>`:''}<label>Clinical hours dropped a year<br><input type="number" id="whrs" placeholder="${f0(0.1*hY)}" style="width:110px"></label><label>Taken from<br><select id="wsite"><option value="all">All sites in proportion</option>${D.sites.filter(s=>p.alloc[s.id]>0).map(s=>`<option value="${s.id}">${esc(s.name)}</option>`).join('')}</select></label><button id="wgo">Apply</button></div>
+   <textarea id="wq2" placeholder="Or type it. Picks up 0.1 in a doctoring course and drops 12 hours a month" style="margin-top:8px;min-height:44px">${esc(ui.wq2||'')}</textarea><div class="row"><button class="sec" id="wask2">Apply typed change</button></div>
+   ${ui.wans2?`<div class="ansbox">${ui.wans2}</div>`:''}
+   ${b?`<div class="ansbox"><b>Now against the published numbers.</b> ${facDelta(p)}</div>`:''}</div>`;
+  h+=`<div><h3>Effort</h3><div class="wrap"><table><thead><tr><th>FTE</th><th class="n">Published</th><th class="n">Now</th><th class="n">Change</th></tr></thead><tbody>
+   ${frow('Appointment FTE','fte',f.fte||1,bf?bf.fte||1:null,true)}
+   ${frow(`Clinical (contracted hours over ${f0(hY)})`,'cfte',c.cfte,b?b.cfte:null,true)}
+   ${frow('Education (UME and GME)','edu',f.edu||0,bf?bf.edu||0:null,true)}
+   ${frow('Administration','adm',f.adm||0,bf?bf.adm||0:null,true)}
+   ${frow('Other (research and other effort)','oth',f.oth||0,bf?bf.oth||0:null,true)}
+   <tr class="tot"><td>Assigned</td><td class="n">${b?f2(b.assigned):''}</td><td class="n">${f2(c.assigned)}</td><td class="n">${Math.abs(c.assigned-(f.fte||1))<0.005?'matches the appointment':(c.assigned>(f.fte||1)?`<span class="neg">${f2(c.assigned-(f.fte||1))} over the appointment</span>`:`${f2((f.fte||1)-c.assigned)} not assigned`)}</td></tr></tbody></table></div>
+   <div class="note">${wb?`The FY27 contract model lists ${f0(f.ch)} contract hours a year${f.maxH?` and a maximum of ${f0(f.maxH)}`:''}, and ${f0(f.whTot||0)} hours worked in the 12 months it used.`:''} Administration FTE in the contract model is stipends and other funding divided by total pay.</div></div></div>`;
+  // hours grid
+  h+=`<h3>Contracted clinical hours a month, by site and shift type</h3><div class="note">Every yellow box can be edited. A change here changes the hours gap for that site. Annual hours ${inp('hy',Math.round(c.H),12)} <label>Count these hours in the model <input type="checkbox" id="facon" ${p.on?'checked':''}></label>. The split by shift type starts from the hours each person worked in the contract model${f.gen?', or from the site schedule where there is none':''}.</div>
+   <div class="wrap"><table><thead><tr><th>Site</th><th>Hours a month by shift type</th><th class="n">Site hr/mo</th><th class="n">Published</th><th class="n">Open hr/mo at the site now</th>${FIN?'<th class="n">Base rate, weighted</th><th class="n">TeamHealth rate, weighted</th>':''}</tr></thead><tbody>
+   ${D.sites.map(s=>{const a=p.alloc[s.id]||0, sh=facShares(D,f,s.id), ty=SITE_TYPES[s.id]; let br=0,tr2=0; ty.forEach(k=>{const r=rate(k);br+=sh[k]*r.base;tr2+=sh[k]*r.th});
+     return `<tr class="${a?'':'off'}"><td>${esc(s.name)}</td><td>${ty.map(k=>`<label class="tyl">${tyl(k)} <input type="number" data-fty="${s.id}|${k}" value="${a?Math.round(a*sh[k]*10)/10:''}" style="width:64px"></label>`).join('')}</td><td class="n"><input type="number" data-fsite="${s.id}" value="${a?Math.round(a*10)/10:''}" style="width:72px"></td><td class="n">${bp&&bp.alloc[s.id]?f1(bp.alloc[s.id]):''}</td><td class="n">${f0(m.site[s.id].open)}</td>${FIN?`<td class="n">${a?us(br):''}</td><td class="n">${a?us(tr2):''}</td>`:''}</tr>`}).join('')}
+   <tr class="tot"><td>All sites</td><td></td><td class="n">${f1(c.H/12)}</td><td class="n">${b?f1(b.H/12):''}</td><td></td>${FIN?`<td class="n">${c.H?us(c.wRate):''}</td><td class="n">${c.H?us(c.wTh):''}</td>`:''}</tr></tbody></table></div>`;
+  if(FIN){
+    const mrow=(l,now,base,w,k,cls)=>`<tr class="${cls||''}"><td>${l}</td><td class="n">${w==null?'':us(w)}</td><td class="n">${base==null?'':us(base)}</td><td class="n">${k?inp(k,Math.round(now*100)/100):us(now)}</td><td class="n">${dl(now,base,true)}</td></tr>`;
+    const B=b||{}; const hd=t=>`<tr class="sub"><td colspan="5"><b>${t}</b></td></tr>`;
+    h+=`<h3>Cost and funding a year</h3><div class="note">The first column is the FY27 contract model workbook as saved on 2026-10-08, for reference. Published is this site before your changes. Yellow boxes can be edited. Where the workbook departs from the standard formula for one person (ASF fringe, the Dean's tax base or the clinical share of benefits), that difference is carried forward so each line starts at the workbook figure when the hours match.</div><div class="wrap"><table><thead><tr><th>Line</th><th class="n">Contract model workbook</th><th class="n">Published</th><th class="n">Now</th><th class="n">Change</th></tr></thead><tbody>
+    ${hd('Cost')}
+    ${mrow('UCS salary',c.ucs,B.ucs,bf?bf.ucs||0:null,'ucs')}
+    ${mrow('ASF salary',c.asf,B.asf,bf?bf.asf||0:null,'asf')}
+    ${mrow(`UCS fringe at ${Math.round((R.ucsFr||0)*100)} percent`,c.ucsFr,B.ucsFr,wb?wb.ucsFr:null)}
+    ${mrow('ASF fringe (Social Security, Medicare, retirement and insurance)',c.asfFr,B.asfFr,wb?f.asfFr0:null)}
+    ${mrow('Sign on bonus',c.sign,B.sign,null,'sign')}
+    ${mrow('Malpractice and CME',c.mal,B.mal,null,'mal')}
+    ${mrow(`Dean's tax (${Math.round((R.dean||0)*100)} percent of clinical base salary, up to ${us(R.deanCap||0)})`,c.dean,B.dean,wb?wb.dean:null)}
+    ${mrow('Department overhead',c.oh,B.oh,null,'oh')}
+    ${mrow('Total cost',c.exp,B.exp,wb?wb.exp:null,null,'tot')}
+    ${hd('Funding')}
+    ${mrow(`TeamHealth, ${f0(c.H)} clinical hours at the base rate (${us(c.wRate)} weighted)`,c.base,B.base,wb?wb.rate*f.ch:null)}
+    ${mrow('TeamHealth, clinical share of benefits',c.cBen,B.cBen,wb?wb.cFr:null)}
+    ${mrow("TeamHealth, sign on, malpractice and CME, Dean's tax and overhead",c.thPass,B.thPass,null)}
+    ${(f.stip||[]).map((x,j)=>`<tr><td>TeamHealth stipend <input type="text" data-fsl="${j}" value="${esc(x[0])}" style="width:260px"> <a href="#" data-fsd="${j}" title="Remove">remove</a></td><td class="n"></td><td class="n">${bf&&bf.stip&&bf.stip[j]?us(bf.stip[j][1]):''}</td><td class="n"><input type="number" data-fsa="${j}" value="${x[1]}" style="width:110px"></td><td class="n">${bf&&bf.stip&&bf.stip[j]?dl(num(x[1]),bf.stip[j][1],true):''}</td></tr>`).join('')}
+    <tr><td><a href="#" id="facaddst">Add a stipend</a></td><td class="n">${wb?us(wb.stipT):''}</td><td class="n">${b?us(b.stip):''}</td><td class="n">${us(c.stip)}</td><td class="n">${dl(c.stip,B.stip,true)}</td></tr>
+    ${mrow('TeamHealth funding, total',c.thFund,B.thFund,wb?wb.th:null,null,'tot')}
+    ${mrow('GME funding',f.gme||0,bf?bf.gme||0:null,null,'gme')}
+    ${mrow('UME funding'+(f.gnote?` <span class="muted">(${esc(f.gnote)})</span>`:''),f.ume||0,bf?bf.ume||0:null,null,'ume')}
+    ${mrow('Other USF funding',f.other||0,bf?bf.other||0:null,null,'other')}
+    ${(f.adds||[]).map((x,j)=>`<tr><td>What if funding <input type="text" data-fal="${j}" value="${esc(x[0])}" style="width:220px"> <a href="#" data-fad="${j}">remove</a></td><td></td><td></td><td class="n"><input type="number" data-faa="${j}" value="${x[1]}" style="width:110px"></td><td class="n"><span class="pos">+${us(num(x[1]))}</span></td></tr>`).join('')}
+    ${mrow('Total funding',c.rev,B.rev,wb?wb.rev:null,null,'tot')}
+    ${mrow('Margin (funding less cost)',c.cm,B.cm,wb?wb.cm:null,null,'tot')}
+    ${hd('For reference, not in the margin')}
+    ${mrow('TeamHealth pays USF for these hours at the contract rates',c.pay,B.pay,null)}
+    ${mrow('Spread above the base rate, which funds the incentive pools',c.spread,B.spread,null)}
+    ${f.incH?`<tr><td>Incentive paid, historical in the contract model (Main RVU, quality and PIP)</td><td class="n">${us(f.incH)}</td><td></td><td></td><td></td></tr>`:''}
+    ${c.bhpInc?`<tr><td>Brandon incentive estimate (${us(R.bhpInc)} for each Brandon hour)</td><td></td><td class="n">${b?us(b.bhpInc):''}</td><td class="n">${us(c.bhpInc)}</td><td class="n">${dl(c.bhpInc,B.bhpInc,true)}</td></tr>`:''}
+    </tbody></table></div>`;
+  }
+  h+=`<div class="note" style="margin-top:10px">Source for hours. ${esc(p.src)}${p.note?'. '+esc(p.note):''}</div></div>`;
+  dlg.innerHTML=h; dlg.hidden=false; document.body.style.overflow='hidden'; dlg.firstElementChild.scrollTop=y;
+  const q=(sel,ev,fn)=>dlg.querySelectorAll(sel).forEach(e=>e.addEventListener(ev,fn)); let rrT=0; const rr=()=>{save();clearTimeout(rrT);rrT=setTimeout(render,0)};
+  $('facclose').onclick=()=>{ui.fac=null;ui.wans2='';ui.wq2='';renderFac()}; dlg.onclick=e=>{if(e.target===dlg){ui.fac=null;ui.wans2='';ui.wq2='';renderFac()}};
+  $('facundo').onclick=()=>{facUndo(p);ui.wans2='';rr()};
+  $('facon').onchange=e=>{p.on=e.target.checked;rr()};
+  q('[data-fq]','change',e=>{const k=e.target.dataset.fq,v=num(e.target.value);
+    if(k==='hy')facScaleHours(p,Math.max(0,v)); else if(k==='cfte')facScaleHours(p,Math.max(0,v)*hY); else {const g=facTouch(p); g[k]=(k==='fte'||k==='edu'||k==='adm'||k==='oth')?Math.max(0,v):v; if(g.gen&&(k==='ucs'||k==='asf'))g.gen=true}
+    rr()});
+  q('[data-fty]','change',e=>{const [sid,k]=e.target.dataset.fty.split('|');facSetType(p,sid,k,num(e.target.value));rr()});
+  q('[data-fsite]','change',e=>{const sid=e.target.dataset.fsite,v=Math.max(0,num(e.target.value)),g=facOf(D,p); if(g&&g.mix&&g.mix[sid]){const t=sumv(g.mix[sid]);if(t>0&&v>0)for(const k in g.mix[sid])g.mix[sid][k]*=v/t;else delete g.mix[sid]} if(v>0)p.alloc[sid]=v;else delete p.alloc[sid]; if(/^No contract/.test(p.src)&&v>0)p.src='Entered on this site'; rr()});
+  q('[data-fsl]','change',e=>{facTouch(p).stip[+e.target.dataset.fsl][0]=e.target.value;rr()});
+  q('[data-fsa]','change',e=>{facTouch(p).stip[+e.target.dataset.fsa][1]=num(e.target.value);rr()});
+  q('[data-fsd]','click',e=>{e.preventDefault();facTouch(p).stip.splice(+e.target.dataset.fsd,1);rr()});
+  q('[data-fal]','change',e=>{facTouch(p).adds[+e.target.dataset.fal][0]=e.target.value;rr()});
+  q('[data-faa]','change',e=>{facTouch(p).adds[+e.target.dataset.faa][1]=num(e.target.value);rr()});
+  q('[data-fad]','click',e=>{e.preventDefault();facTouch(p).adds.splice(+e.target.dataset.fad,1);rr()});
+  q('[data-cvk]','click',e=>{e.preventDefault();openCV(e.currentTarget.dataset.cvk)});
+  if($('facaddst'))$('facaddst').onclick=e=>{e.preventDefault();const g=facTouch(p);g.stip=g.stip||[];g.stip.push(['New stipend',0]);rr()};
+  $('wgo').onclick=()=>{const fte=num($('wfte').value), hv=$('whrs').value.trim(); const out=moveEffort(p,{fte,to:$('wto').value,label:$('wlab').value.trim(),fund:$('wfund')?num($('wfund').value):0,hrsY:hv===''?null:num(hv),site:$('wsite').value}); ui.wans2=out.join(' ');rr()};
+  $('wask2').onclick=()=>{ui.wq2=$('wq2').value;const r=whatIf(ui.wq2,p);ui.wans2=r.msg;if(r.p&&r.p!==p)ui.fac=r.p.name;rr()};
+  $('wq2').oninput=e=>{ui.wq2=e.target.value};
 }
 
 /* ---------- questions ---------- */
@@ -706,6 +919,8 @@ function bind(){
   if($('addac'))$('addac').onclick=()=>{D.appCands.push({name:'New APP candidate',role:'',site:'M',hrs:0,on:true});rr()};
   on('[data-rate]','change',e=>{rate(e.target.dataset.rate)[e.target.dataset.f]=num(e.target.value);rr()});
   on('[data-pname]','change',e=>{D.phys[+e.target.dataset.pname].name=e.target.value;rr()});
+  on('[data-fac]','click',e=>{e.preventDefault();ui.fac=D.phys[+e.currentTarget.dataset.fac].name;ui.wans2='';ui.wq2='';renderFac()});
+  if($('wask')){$('wask').onclick=()=>{ui.wq=$('wq').value;const r=whatIf(ui.wq,null);ui.wans=`<div class="ansbox">${r.msg}${r.p?' <b>'+esc(r.p.name)+'.</b> '+facDelta(r.p)+` <a href="#" data-fac="${D.phys.indexOf(r.p)}">Open ${esc(r.p.name)}</a>`:''}</div>`;rr()};$('wq').oninput=e=>{ui.wq=e.target.value}}
   on('[data-pon]','change',e=>{D.phys[+e.target.dataset.pon].on=e.target.checked;rr()});
   on('[data-ptot]','change',e=>{const p=D.phys[+e.target.dataset.ptot],v=Math.max(0,num(e.target.value)),t=Object.values(p.alloc).reduce((a,b)=>a+b,0);
     if(t>0){for(const k in p.alloc)p.alloc[k]=p.alloc[k]*v/t}else{const o=Object.values(p.oct).reduce((a,b)=>a+b,0);if(o>0){for(const k in p.oct)p.alloc[k]=v*p.oct[k]/o}else p.alloc={M:v}}
