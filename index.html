@@ -89,6 +89,7 @@ a.cvl{color:var(--blue);text-decoration:underline;cursor:pointer}
 .facbox label{font-size:12px;color:#4a5963}.facbox label.tyl{display:inline-block;margin:1px 10px 1px 0;white-space:nowrap}
 .ansbox{background:var(--soft);border:1px solid #b9d3c8;border-radius:8px;padding:9px 12px;margin-top:8px;font-size:13px}
 tr.sub td{background:#f1f5f7}
+.facgrid input[type=number]{width:76px!important}.facgrid td,.facgrid th{padding-left:6px;padding-right:6px}
 </style>
 </head>
 <body>
@@ -768,12 +769,7 @@ function renderFac(){
   const frow=(l,k,now,base,edit)=>`<tr><td>${l}</td><td class="n">${base==null?'':f2(base)}</td><td class="n">${edit?inp(k,Math.round(now*10000)/10000,0.01):f2(now)}</td><td class="n">${dl(now,base)}</td></tr>`;
   const bf=b?b.f:null;
   let h=`<div class="facbox"><div class="fachead"><div><h2 style="margin:0">${esc(p.name)} ${p.status?`<span class="tag ${p.status==='PRN'?'prn':'leave'}">${esc(p.status)}</span>`:''}</h2><div class="note" style="margin:2px 0 0">${esc(p.emp)}${f.st?', '+esc(f.st)+' in the FY27 contract model':''}${f.gen?'. No record in the FY27 contract model':''}. ${cvLink(p.name,'Open CV')}</div></div><div><button class="sec" id="facundo">Undo changes for this person</button> <button id="facclose">Close</button></div></div>`;
-  h+=`<div class="facgrid"><div><h3>What if</h3><div class="note">Move effort between clinical work and another role. Clinical hours change by the FTE times ${f0(hY)} unless you enter the hours.</div>
-   <div class="row" style="align-items:flex-end;gap:8px"><label>FTE<br><input type="number" id="wfte" value="0.1" step="0.05" style="width:70px"></label><label>Moves from clinical to<br><select id="wto"><option value="edu">Education</option><option value="adm">Administration</option><option value="oth">Other</option></select></label><label>Label<br><input type="text" id="wlab" placeholder="Doctoring course" style="width:140px"></label>
-   ${FIN?`<label>New funding a year<br><input type="number" id="wfund" placeholder="0" style="width:110px"></label>`:''}<label>Clinical hours dropped a year<br><input type="number" id="whrs" placeholder="${f0(0.1*hY)}" style="width:110px"></label><label>Taken from<br><select id="wsite"><option value="all">All sites in proportion</option>${D.sites.filter(s=>p.alloc[s.id]>0).map(s=>`<option value="${s.id}">${esc(s.name)}</option>`).join('')}</select></label><button id="wgo">Apply</button></div>
-   <textarea id="wq2" placeholder="Or type it. Picks up 0.1 in a doctoring course and drops 12 hours a month" style="margin-top:8px;min-height:44px">${esc(ui.wq2||'')}</textarea><div class="row"><button class="sec" id="wask2">Apply typed change</button></div>
-   ${ui.wans2?`<div class="ansbox">${ui.wans2}</div>`:''}
-   ${b?`<div class="ansbox"><b>Now against the published numbers.</b> ${facDelta(p)}</div>`:''}</div>`;
+  h+=`<div class="facgrid">`;
   h+=`<div><h3>Effort</h3><div class="wrap"><table><thead><tr><th>FTE</th><th class="n">Published</th><th class="n">Now</th><th class="n">Change</th></tr></thead><tbody>
    ${frow('Appointment FTE','fte',f.fte||1,bf?bf.fte||1:null,true)}
    ${frow(`Clinical (contracted hours over ${f0(hY)})`,'cfte',c.cfte,b?b.cfte:null,true)}
@@ -781,7 +777,7 @@ function renderFac(){
    ${frow('Administration','adm',f.adm||0,bf?bf.adm||0:null,true)}
    ${frow('Other (research and other effort)','oth',f.oth||0,bf?bf.oth||0:null,true)}
    <tr class="tot"><td>Assigned</td><td class="n">${b?f2(b.assigned):''}</td><td class="n">${f2(c.assigned)}</td><td class="n">${Math.abs(c.assigned-(f.fte||1))<0.005?'matches the appointment':(c.assigned>(f.fte||1)?`<span class="neg">${f2(c.assigned-(f.fte||1))} over the appointment</span>`:`${f2((f.fte||1)-c.assigned)} not assigned`)}</td></tr></tbody></table></div>
-   <div class="note">${wb?`The FY27 contract model lists ${f0(f.ch)} contract hours a year${f.maxH?` and a maximum of ${f0(f.maxH)}`:''}, and ${f0(f.whTot||0)} hours worked in the 12 months it used.`:''} Administration FTE in the contract model is stipends and other funding divided by total pay.</div></div></div>`;
+   <div class="note">${wb?`The FY27 contract model lists ${f0(f.ch)} contract hours a year${f.maxH?` and a maximum of ${f0(f.maxH)}`:''}, and ${f0(f.whTot||0)} hours worked in the 12 months it used.`:''} Administration FTE in the contract model is stipends and other funding divided by total pay. Changing clinical FTE changes contracted hours at every current site in proportion. Changing education, administration or other FTE does not change hours, so change clinical FTE or the hours below to match.</div></div>${b?`<div><h3>Change from the published numbers</h3><div class="ansbox">${facDelta(p)}</div></div>`:''}</div>`;
   // hours grid
   h+=`<h3>Contracted clinical hours a month, by site and shift type</h3><div class="note">Every yellow box can be edited. A change here changes the hours gap for that site. Annual hours ${inp('hy',Math.round(c.H),12)} <label>Count these hours in the model <input type="checkbox" id="facon" ${p.on?'checked':''}></label>. The split by shift type starts from the hours each person worked in the contract model${f.gen?', or from the site schedule where there is none':''}.</div>
    <div class="wrap"><table><thead><tr><th>Site</th><th>Hours a month by shift type</th><th class="n">Site hr/mo</th><th class="n">Published</th><th class="n">Open hr/mo at the site now</th>${FIN?'<th class="n">Base rate, weighted</th><th class="n">TeamHealth rate, weighted</th>':''}</tr></thead><tbody>
@@ -841,9 +837,6 @@ function renderFac(){
   q('[data-fad]','click',e=>{e.preventDefault();facTouch(p).adds.splice(+e.target.dataset.fad,1);rr()});
   q('[data-cvk]','click',e=>{e.preventDefault();openCV(e.currentTarget.dataset.cvk)});
   if($('facaddst'))$('facaddst').onclick=e=>{e.preventDefault();const g=facTouch(p);g.stip=g.stip||[];g.stip.push(['New stipend',0]);rr()};
-  $('wgo').onclick=()=>{const fte=num($('wfte').value), hv=$('whrs').value.trim(); const out=moveEffort(p,{fte,to:$('wto').value,label:$('wlab').value.trim(),fund:$('wfund')?num($('wfund').value):0,hrsY:hv===''?null:num(hv),site:$('wsite').value}); ui.wans2=out.join(' ');rr()};
-  $('wask2').onclick=()=>{ui.wq2=$('wq2').value;const r=whatIf(ui.wq2,p);ui.wans2=r.msg;if(r.p&&r.p!==p)ui.fac=r.p.name;rr()};
-  $('wq2').oninput=e=>{ui.wq2=e.target.value};
 }
 
 /* ---------- questions ---------- */
